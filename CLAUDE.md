@@ -6,8 +6,8 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
 
 - **Anonymous review**: no real name, homepage, Previz link or personal contact on any page of the demo.
 - Separate from Previz (own repo / Pages / backend if one is ever needed). Don't modify the Previz repo or original PLY files.
-- Plain static site, no build. Deploy target: GitHub Pages (repo name candidate `intotheframe`, not created yet).
-  Push / create remote only when the owner asks.
+- Plain static site, no build. GitHub Pages: repo `Alpineotter-boku/intotheframe` (public), `main` root → https://alpineotter-boku.github.io/intotheframe/
+  Push only when the owner asks.
 - `index.html` has `noindex, nofollow`; remove when the owner wants it public.
 - Bump `?v=` on style.css / app.js in index.html when they change (cache).
 
