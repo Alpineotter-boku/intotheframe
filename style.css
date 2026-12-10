@@ -1,0 +1,41 @@
+html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: Pretendard, system-ui, sans-serif; }
+#viewer { position: fixed; inset: 0; }
+[hidden] { display: none !important; }
+
+/* places */
+.home { position: relative; z-index: 2; max-width: 960px; margin: 0 auto; padding: 56px 24px; }
+.home h1 { font-size: 44px; margin: 0; letter-spacing: -.02em; }
+.home .sub { font-size: 18px; color: #bbb; margin: 8px 0 24px; }
+.home .how { color: #999; line-height: 1.6; }
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 24px; }
+.scene { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; background: #1c1c1c; border-radius: 10px; overflow: hidden; padding-bottom: 12px; }
+.scene img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.scene b, .scene span { padding: 0 12px; }
+.scene span { color: #999; font-size: 14px; }
+.scene:hover { outline: 2px solid #4a90d9; }
+
+/* the photo over the view: clicks go through to the viewer */
+.photo { position: fixed; z-index: 5; pointer-events: none; outline: 1px solid rgba(255,255,255,.6); }
+
+.bar { position: fixed; z-index: 10; top: 12px; left: 12px; display: flex; align-items: center; gap: 10px;
+  background: rgba(20,20,20,.8); padding: 6px 10px; border-radius: 10px; backdrop-filter: blur(6px); }
+.bar .back { color: #eee; text-decoration: none; font-size: 18px; padding: 0 4px; }
+.btn { font: inherit; font-size: 14px; color: #eee; background: #333; border: 0; border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.btn.primary { background: #2b6cb0; }
+.btn:disabled { opacity: .5; cursor: wait; }
+
+.align { position: fixed; z-index: 10; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: center; gap: 10px 16px; max-width: calc(100% - 24px); box-sizing: border-box;
+  background: rgba(20,20,20,.85); padding: 10px 14px; border-radius: 12px; font-size: 14px; }
+.align p { margin: 0; width: 100%; text-align: center; }
+.align .hint { color: #999; font-size: 12px; margin-left: 6px; }
+.align label { display: flex; align-items: center; gap: 6px; }
+
+.msg { position: fixed; z-index: 11; top: 64px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.8);
+  padding: 8px 14px; border-radius: 8px; font-size: 14px; max-width: calc(100% - 32px); text-align: center; }
+
+@media (max-width: 640px) {
+  .home h1 { font-size: 32px; }
+  .align { bottom: 72px; font-size: 13px; }
+  .align .hint { display: none; }
+}

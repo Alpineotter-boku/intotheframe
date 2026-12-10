@@ -1,0 +1,13 @@
+[
+  {
+    "id": "gangnam",
+    "name": "강남 거리",
+    "place": "서울 강남구",
+    "file": "scenes/gangnam/lod-meta.json",
+    "thumb": "scenes/gangnam/thumb.jpg",
+    "splats": 8668684,
+    "view": { "eye": [-18.881, 0.5825, -55.0349], "target": [-17.2722, 0.5825, -50.3007] },
+    "ground": -1.0175,
+    "level": null
+  }
+]

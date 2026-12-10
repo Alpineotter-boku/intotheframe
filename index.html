@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Into the Frame</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="vendor/pc/viewer.css">
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">
+{ "imports": { "playcanvas": "./vendor/pc/playcanvas.min.mjs", "playcanvas/": "./vendor/pc/playcanvas/" } }
+</script>
+</head>
+<body>
+<!-- 1. 장소 고르기 -->
+<main id="home" class="home" hidden>
+  <h1>Into the Frame</h1>
+  <p class="sub">3DGS 공간에 사진 속 기억을 되살리는 몰입형 체험</p>
+  <p class="how">장소를 고르고, 그곳에서 찍은 사진을 올리세요. 사진과 같은 시점을 맞추면 사진 속 사람이 그 자리에 다시 섭니다.</p>
+  <div id="scenes" class="scenes"></div>
+</main>
+
+<!-- 2. 장면: 뷰어 + 사진 겹치기 + 정합 -->
+<div id="viewer"></div>
+<img id="photo" class="photo" alt="" hidden>
+<header id="bar" class="bar" hidden>
+  <a class="back" href="./" title="장소 고르기">←</a>
+  <b id="name"></b>
+  <label class="btn primary" id="upBtn">사진 올리기<input id="file" type="file" accept="image/*" hidden></label>
+  <button class="btn" id="goPhoto" hidden>사진 시점으로</button>
+</header>
+<div id="align" class="align" hidden>
+  <p>화면을 움직여 사진과 겹치도록 맞추세요 <span class="hint">PC: 드래그·휠·WASD / 터치: 손가락</span></p>
+  <label>사진 투명도 <input id="opacity" type="range" min="0" max="100" value="50"></label>
+  <label>화각 <input id="focal" type="range" min="14" max="120" value="26"> <span id="focalText">26mm</span></label>
+  <button class="btn primary" id="confirm">정합 확정 · 인물 세우기</button>
+  <button class="btn" id="cancel">취소</button>
+</div>
+<div id="msg" class="msg" hidden></div>
+
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
