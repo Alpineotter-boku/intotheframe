@@ -12,6 +12,10 @@
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body { margin: 0; background: #fff; color: var(--ink); font-family: Pretendard, system-ui, sans-serif; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  /* Korean: break lines between words, not inside them; headings and short lines balanced */
+  body { word-break: keep-all; overflow-wrap: break-word; }
+  h1, h2, h3, .lead, figcaption, header.hero p { text-wrap: balance; }
+  p, td { text-wrap: pretty; }
   em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; }
   a { color: var(--blue); text-decoration: none; }
   a:hover { text-decoration: underline; }
