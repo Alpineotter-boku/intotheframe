@@ -2,6 +2,8 @@
 // Taken from Previz people3d.js: a cut-out (alpha test) in the opaque pass that writes depth, so splats in front
 // of a person cover them. Each card stays turned toward where the photo was taken (a flat panel seen from elsewhere);
 // its back shows a dark grey silhouette with a light outline.
+// The whole photo can stand there too (setPhoto): a panel across the photo's view at the person's distance, so from
+// where it was taken it covers the place exactly, and from elsewhere it is a picture standing in the space.
 import { Entity, StandardMaterial, Texture, Color, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT } from 'playcanvas';
 
 const FILL = '#3a3a3a', LINE = '#f2f2f2';
@@ -62,11 +64,56 @@ export function createBillboards({ app }) {
     app.renderNextFrame = true;
   }
 
-  function clear() {
-    for (const it of items) { it.ent.destroy(); it.mats.forEach((m) => m.destroy()); it.texs.forEach((t) => t.destroy()); }
-    items.length = 0;
+  let panel = null;
+  /** image: the photo (<img>); eye [x,y,z] and rot (Quat) of the photo's camera; at: distance along its view;
+   *  tanV: tan(half its vertical fov); aspect: width / height. Hidden until showPhoto(true). */
+  function setPhoto({ image, eye, rot, at, tanV, aspect }) {
+    clearPhoto();
+    // through a canvas, as the cut-outs are (an <img> source stayed black here)
+    const c = document.createElement('canvas'); c.width = image.naturalWidth; c.height = image.naturalHeight;
+    c.getContext('2d').drawImage(image, 0, 0);
+    const tex = new Texture(app.graphicsDevice, { name: 'photo', width: c.width, height: c.height, format: PIXELFORMAT_SRGBA8, mipmaps: true });
+    tex.setSource(c);
+    const front = new StandardMaterial();
+    front.useLighting = false; front.useSkybox = false; front.useFog = false;
+    front.diffuse = new Color(0, 0, 0); front.emissive = new Color(1, 1, 1); front.emissiveMap = tex; front.cull = CULLFACE_BACK; front.update();
+    const back = new StandardMaterial();
+    back.useLighting = false; back.useSkybox = false; back.useFog = false;
+    back.diffuse = new Color(0, 0, 0); back.emissive = new Color(0.23, 0.23, 0.23); back.cull = CULLFACE_FRONT; back.update();
+    const h = 2 * at * tanV, w = h * aspect;
+    const ent = new Entity('photo-panel');
+    for (const m of [front, back]) {
+      const quad = new Entity('photo-quad');
+      quad.addComponent('render', { type: 'plane', castShadows: false, receiveShadows: false });
+      quad.render.material = m;
+      quad.setLocalEulerAngles(90, 0, 0);            // facing +Z: back toward the camera, which looks down -Z
+      quad.setLocalScale(w, 1, h);
+      quad.setLocalPosition(0, 0, -at);
+      ent.addChild(quad);
+    }
+    ent.setPosition(eye[0], eye[1], eye[2]);
+    ent.setRotation(rot);
+    ent.enabled = false;
+    app.root.addChild(ent);
+    panel = { ent, mats: [front, back], tex };
+  }
+  function clearPhoto() {
+    if (!panel) return;
+    panel.ent.destroy(); panel.mats.forEach((m) => m.destroy()); panel.tex.destroy(); panel = null;
+  }
+  /** the photo panel on (the people cards off: they are in it), or the people only */
+  function showPhoto(on) {
+    if (panel) panel.ent.enabled = on;
+    for (const it of items) it.ent.enabled = !on || !panel;
     app.renderNextFrame = true;
   }
 
-  return { add, clear };
+  function clear() {
+    for (const it of items) { it.ent.destroy(); it.mats.forEach((m) => m.destroy()); it.texs.forEach((t) => t.destroy()); }
+    items.length = 0;
+    clearPhoto();
+    app.renderNextFrame = true;
+  }
+
+  return { add, clear, setPhoto, showPhoto };
 }

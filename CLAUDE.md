@@ -20,7 +20,7 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
    the ⋯ toggle next to it — the photo comes first.
 2. 장소 고르기 (`?view=places`): the list from the Worker. 관리자 (password) → PLY 올리기 (converted in this browser,
    then sent), 이름 (name + 주소·설명), 원본 영상 GPS, 위치 (GPS) and 지우기 per place.
-3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel (only when the automatic fit is not available or fails), 사진 시점으로 (back to the photo's eye and its own lens), 사진 보기 (toggle: the original photo fully opaque over the view); admin: "이 화면을 썸네일·시작 시점으로" (captureFrame 960×540 -> PUT thumb.jpg, and PATCH view = where the place opens).
+3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel (only when the automatic fit is not available or fails), 사진 시점으로 (back to the photo's eye and its own lens), 사진 보기 (toggle: the whole photo as a panel in the space — across the photo's view at the person's distance, exact from the photo's eye; off = the person card only; billboard.js setPhoto); admin: "이 화면을 썸네일·시작 시점으로" (captureFrame 960×540 -> PUT thumb.jpg, and PATCH view = where the place opens).
 
 Photo first: 사진 올리기 → photo dialog (this computer: file / drag and drop; phone: QR → phone.html) → the photo's GPS
 picks the nearest place within 3 km (NEAR_KM in app.js) → scene opens with the photo ready to align. No GPS / nothing near:

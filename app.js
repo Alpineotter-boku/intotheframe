@@ -5,7 +5,7 @@
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
 import { Quat, Vec3 } from 'playcanvas';
-import { createBillboards } from './billboard.js?v=4';
+import { createBillboards } from './billboard.js?v=6';
 import { cutPeople, feetOf } from './segment.js?v=3';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
@@ -275,7 +275,9 @@ window.addEventListener('resize', layoutPhoto);
 $('confirm').addEventListener('click', async () => {
   const btn = $('confirm'); btn.disabled = true;
   try {
-    if (!await standPerson()) return;
+    const base = await standPerson();
+    if (!base) return;
+    await placePhoto(base);
     photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false; $('showPhoto').hidden = false;
     msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
   } catch (err) {
@@ -283,14 +285,14 @@ $('confirm').addEventListener('click', async () => {
   } finally { btn.disabled = false; }
 });
 /** the person in the photo, cut out and stood where they were, seen from the camera as it is now (the photo's
- *  viewpoint); -> true when stood, else says why not */
+ *  viewpoint); -> where they stand [x,y,z], else null and says why not */
 async function standPerson() {
   {
     const eye = cam.getPosition().clone(), fwd = cam.forward.clone();
     photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5], focal: photo.focal };
     msg('사진 속 인물을 찾는 중… (처음엔 모델을 내려받느라 조금 걸립니다)');
     const cut = await cutPeople(photo.img);
-    if (!cut) { msg('사진에서 사람을 찾지 못했습니다', 3500); return false; }
+    if (!cut) { msg('사진에서 사람을 찾지 못했습니다', 3500); return null; }
     const r = photoRect(), W = photo.img.naturalWidth, H = photo.img.naturalHeight;
     const [x0, y0, x1, y1] = cut.box;
     const screen = (px, py) => [r.x + (px / W) * r.w, r.y + (py / H) * r.h];
@@ -298,7 +300,7 @@ async function standPerson() {
     const pf = await feetOf(photo.img, cut.box).catch((e) => { console.warn(e); return null; });
     const [fx, fy] = pf ? [pf[0], Math.max(pf[1], y1)] : [(x0 + x1) / 2, y1];
     const feet = await floorAt(...screen(fx, fy), eye);
-    if (!feet) { msg('발밑의 바닥을 찾지 못했습니다. 시점을 조금 바꿔 다시 확정해 보세요', 4000); return false; }
+    if (!feet) { msg('발밑의 바닥을 찾지 못했습니다. 시점을 조금 바꿔 다시 확정해 보세요', 4000); return null; }
     // the card stands in the vertical plane through the feet, facing the camera; the cut-out (perhaps knees up) is
     // where the photo's rays meet that plane, so it lifts off the floor when the legs are hidden
     const n = new Vec3(feet.x - eye.x, 0, feet.z - eye.z).normalize();
@@ -313,8 +315,23 @@ async function standPerson() {
     // shortcut: anchored under the cut-out's middle, which is the feet's spot only when the person stands upright
     const base = [bottom.x, bottom.y, bottom.z];
     boards.add({ canvas: cut.canvas, feet: base, h, w, face: [eye.x, eye.y, eye.z] });
-    return true;
+    return base;
   }
+}
+/** the whole photo as a panel in the space ("사진 보기"): across the photo's view, as far away as the person
+ *  (base), else as the surface at the photo's centre; seen from the camera as it is now (the photo's viewpoint) */
+async function placePhoto(base) {
+  const eye = cam.getPosition().clone(), fwd = cam.forward.clone();
+  const along = (p) => new Vec3(p[0] - eye.x, p[1] - eye.y, p[2] - eye.z).dot(fwd);
+  let at = base ? along(base) : 0;
+  if (!(at > 0.3)) {
+    const hit = await viewer.picker?.pickSurface(0.5, 0.5).catch(() => null);
+    at = hit ? along(hit.position.toArray()) : 0;
+    if (!(at > 0.3)) at = 4;
+  }
+  const r = photoRect();
+  boards.setPhoto({ image: photo.img, eye: [eye.x, eye.y, eye.z], rot: cam.getRotation().clone(), at,
+    tanV: tanHalfV() * (r.h / r.ch), aspect: r.w / r.h });
 }
 
 // ================================================================= the place forms from the photo
@@ -334,7 +351,9 @@ async function formFromPhoto(got) {
   await new Promise((ok) => setTimeout(ok, 300));
   layoutPhoto();
   msg('사진 속 인물을 세우는 중…');
-  try { await standPerson(); } catch (err) { console.error(err); }   // no person (or none found): the place still forms
+  let base = null;
+  try { base = await standPerson(); } catch (err) { console.error(err); }   // no person (or none found): the place still forms
+  try { await placePhoto(base); } catch (err) { console.error(err); }
   const eye = cam.getPosition().clone(), fwd = cam.forward.clone();   // copies: the camera moves on
   photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5], focal: photo.focal };
   msg('');
@@ -395,12 +414,11 @@ function flyTo(pose) {
   anns.push({ position: pose.target, camera: { initial: { position: pose.eye, target: pose.target, fov: 60 } } });
   try { viewer.selectAnnotation(anns.length - 1); } finally { anns.pop(); viewer.state.selectedAnnotation = null; }
 }
-/** the original photo, fully opaque, over the view (a toggle); from the photo's viewpoint it sits exactly on the place */
+/** the whole photo standing in the space where it was taken (on), or the person only (off); from the photo's
+ *  viewpoint the panel covers the place exactly */
 function showPhoto(on) {
   $('showPhoto').setAttribute('aria-pressed', String(on));
-  if (!photo.pose) return;
-  photo.img.hidden = !on; photo.img.style.opacity = on ? 1 : $('opacity').value / 100;
-  if (on) layoutPhoto();
+  boards?.showPhoto(on);
 }
 $('showPhoto').addEventListener('click', () => showPhoto($('showPhoto').getAttribute('aria-pressed') !== 'true'));
 // back to the photo's own viewpoint
