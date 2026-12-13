@@ -10,14 +10,16 @@ import { cutPeople } from './segment.js';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
-import { sceneUrl, thumbUrl } from './config.js';
+import { sceneUrl, thumbUrl, adminKey } from './config.js';
+import { photoPose } from './geoalign.js';
+import { createGpsFit } from './gpsfit.js';
 
 const $ = (id) => document.getElementById(id);
 const NEAR_KM = 3;                                 // a photo this close to a place's GPS opens it directly
 let viewer = null, cam = null, scene = null, boards = null;
 // the photo: overlay image + its 35 mm-equivalent focal length; lens on = the 3D view uses the photo's field of view
 const photo = { img: $('photo'), focal: 26, on: false, pose: null };
-let waiting = null;                                // a photo picked before its place: { blob, gps }
+let waiting = null;                                // a photo picked before its place: { blob, gps, dir, focal35 }
 
 function msg(text, ms = 0) {
   const m = $('msg'); m.textContent = text || ''; m.hidden = !text;
@@ -77,7 +79,7 @@ async function open(place) {
   const v = scene.view || {};
   if (v.eye && v.target) settings.cameras = [{ initial: { position: v.eye, target: v.target, fov: 75 } }];
   viewer = await createViewer({ container: $('viewer'), settings, contentUrl: sceneUrl(scene), posterUrl: thumbUrl(scene), noanim: true, lang: 'ko' });
-  window.__viewer = viewer;
+  window.__viewer = viewer; window.__scene = scene;     // for checks in the browser console
   // as in Previz: no gaming controls / pointer lock (they end a mouse drag while WASD is held)
   const noGaming = () => { if (viewer.state.gamingControls) queueMicrotask(() => { viewer.state.gamingControls = false; }); };
   viewer.events.on('gamingControls:changed', noGaming); noGaming();
@@ -90,7 +92,11 @@ async function open(place) {
     viewer.app.on('update', applyLens);             // after the viewer's own update: the photo's field of view
     boards = createBillboards({ app: viewer.app, getCam: () => cam });
     window.__ready = true;
-    if (waiting) { const w = waiting; waiting = null; startAlign(w.blob); }
+    if (adminKey() && scene.geo) {
+      const fit = createGpsFit({ viewer, place: scene, toast: (t) => msg(t, 5000) });
+      $('fitBtn').hidden = false; $('fitBtn').onclick = () => fit.open();
+    }
+    if (waiting) { const w = waiting; waiting = null; startAlign(w); }
   });
 }
 
@@ -143,25 +149,37 @@ async function loadPhoto(file) {
   await photo.img.decode();
 }
 
-async function startAlign(blob) {
-  try { await loadPhoto(blob); } catch (err) { msg('사진을 열지 못했습니다 (HEIC는 JPEG로 바꿔 올려 주세요)', 4000); return; }
+/** got: { blob, gps, dir, focal35 } from the photo dialog */
+async function startAlign(got) {
+  try { await loadPhoto(got.blob); } catch (err) { msg('사진을 열지 못했습니다 (HEIC는 JPEG로 바꿔 올려 주세요)', 4000); return; }
   photo.on = true; photo.pose = null;
   photo.img.hidden = false; photo.img.style.opacity = $('opacity').value / 100;
   layoutPhoto();
   $('align').hidden = false; $('goPhoto').hidden = true;
+  if (got.focal35 > 0) setFocal(Math.round(got.focal35));
   viewer.app.renderNextFrame = true;
-  msg('3D 화면을 움직여 사진과 겹치게 맞추세요', 3500);
+  // GPS first: a place fitted to GPS puts the camera where the photo was taken; then it is fine-tuned by hand
+  const pose = photoPose(scene, got.gps, got.dir);
+  if (pose) {
+    flyTo(pose);
+    msg(Number.isFinite(got.dir)
+      ? '사진의 GPS·방향으로 이동했습니다. 화면을 조금씩 움직여 정확히 맞추세요'
+      : '사진의 GPS 위치로 이동했습니다. 사진에 방향 정보가 없어 방향은 직접 돌려 맞춰 주세요', 5000);
+  } else if (got.gps && scene.geo && !scene.align) msg('이 장소는 아직 GPS 맞춤 전이라 위치를 자동으로 잡지 못했습니다. 손으로 맞춰 주세요', 5000);
+  else if (!got.gps) msg('사진에 위치 정보가 없습니다. 3D 화면을 움직여 사진과 겹치게 맞추세요', 4000);
+  else msg('3D 화면을 움직여 사진과 겹치게 맞추세요', 3500);
 }
 $('upBtn').addEventListener('click', async () => {
   if (!viewer) return;
   const got = await pickPhoto();
-  if (got) startAlign(got.blob);
+  if (got) startAlign(got);
 });
 $('opacity').addEventListener('input', (e) => { photo.img.style.opacity = e.target.value / 100; });
-$('focal').addEventListener('input', (e) => {
-  photo.focal = +e.target.value; $('focalText').textContent = `${photo.focal}mm`;
+function setFocal(mm) {
+  photo.focal = Math.min(120, Math.max(14, mm)); $('focal').value = photo.focal; $('focalText').textContent = `${photo.focal}mm`;
   viewer.app.renderNextFrame = true;
-});
+}
+$('focal').addEventListener('input', (e) => setFocal(+e.target.value));
 $('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = !!photo.pose; });
 window.addEventListener('resize', layoutPhoto);
 
@@ -205,14 +223,19 @@ async function floorAt(sx, sy, eye) {
   return new Vec3(eye.x + dir.x * t, scene.ground, eye.z + dir.z * t);
 }
 
-// back to the photo's own viewpoint. shortcut (from Previz shots.js): the viewer has no "fly to pose", so lend it a
-// one-off annotation and take it back; use a real API if a later supersplat-viewer adds one
-$('goPhoto').addEventListener('click', () => {
-  if (!photo.pose || !viewer.annotations) return;
-  photo.on = true;
-  const anns = viewer.annotations;
-  anns.push({ position: photo.pose.target, camera: { initial: { position: photo.pose.eye, target: photo.pose.target, fov: 60 } } });
+// shortcut (from Previz shots.js): the viewer has no "fly to pose", so lend it a one-off annotation and take it back;
+// use a real API if a later supersplat-viewer adds one
+function flyTo(pose) {
+  const anns = viewer?.annotations;
+  if (!anns) return;
+  anns.push({ position: pose.target, camera: { initial: { position: pose.eye, target: pose.target, fov: 60 } } });
   try { viewer.selectAnnotation(anns.length - 1); } finally { anns.pop(); viewer.state.selectedAnnotation = null; }
+}
+// back to the photo's own viewpoint
+$('goPhoto').addEventListener('click', () => {
+  if (!photo.pose) return;
+  photo.on = true;
+  flyTo(photo.pose);
 });
 
 // ================================================================= start

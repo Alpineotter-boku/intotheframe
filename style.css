@@ -84,3 +84,4 @@ body.phone img { max-width: 100%; border-radius: 10px; }
   .align .hint { display: none; }
   .btn.big { min-width: 0; flex: 1; }
 }
+.fit-layer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }

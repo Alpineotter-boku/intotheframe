@@ -35,7 +35,10 @@ async function insta360(file) {
   }
   if (!pts.length) return { none: true };
   const mean = (k) => pts.reduce((s, x) => s + x[k], 0) / pts.length;
-  return { lat: mean(0), lon: mean(1), alt: mean(2), points: pts.length, source: 'Insta360' };
+  // the walked path, thinned to ≤ 600 fixes (enough to draw it in the scene)
+  const step = Math.max(1, Math.ceil(pts.length / 600));
+  const track = pts.filter((_, i) => i % step === 0).map(([a, o]) => [+a.toFixed(7), +o.toFixed(7)]);
+  return { lat: mean(0), lon: mean(1), alt: mean(2), points: pts.length, track, source: 'Insta360' };
 }
 
 /** MP4 / MOV: the moov box holds ISO 6709 location (©xyz or com.apple.quicktime.location.ISO6709) */
@@ -74,20 +77,21 @@ async function exif(file) {
   const ascii = (e) => { const o = e.count > 4 ? u32(e.at) : e.at; return latin1(new Uint8Array(dv.buffer, dv.byteOffset + o, Math.max(0, e.count - 1))); };
   try {
     const i0 = ifd(u32(4));
-    let date;
-    if (i0[0x8769]) { const ex = ifd(u32(i0[0x8769].at)); if (ex[0x9003]) { const m = /(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/.exec(ascii(ex[0x9003])); if (m) date = { date: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}` }; } }
-    if (!i0[0x8825]) return { none: true, ...date };
+    let date, focal35;
+    if (i0[0x8769]) { const ex = ifd(u32(i0[0x8769].at)); if (ex[0xa405]) focal35 = u16(ex[0xa405].at) || undefined; if (ex[0x9003]) { const m = /(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/.exec(ascii(ex[0x9003])); if (m) date = { date: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}` }; } }
+    if (!i0[0x8825]) return { none: true, focal35, ...date };
     const g = ifd(u32(i0[0x8825].at));
-    if (!g[2] || !g[4]) return { none: true, ...date };
+    if (!g[2] || !g[4]) return { none: true, focal35, ...date };
     const dms = (e) => rat(e, 0) + rat(e, 1) / 60 + rat(e, 2) / 3600;
     const lat = dms(g[2]) * (g[1] && ascii(g[1]).startsWith('S') ? -1 : 1);
     const lon = dms(g[4]) * (g[3] && ascii(g[3]).startsWith('W') ? -1 : 1);
     const alt = g[6] ? rat(g[6], 0) * (g[5] && (g[5].count <= 4 ? dv.getUint8(g[5].at) : 0) === 1 ? -1 : 1) : undefined;
-    return { lat, lon, alt, source: '사진', ...date };
+    const dir = g[0x11] ? rat(g[0x11], 0) : undefined;            // GPSImgDirection: where the camera looked, deg from north
+    return { lat, lon, alt, dir: Number.isFinite(dir) ? dir : undefined, focal35, source: '사진', ...date };
   } catch (e) { return null; }
 }
 
-/** -> { lat, lon, alt?, points?, source, date?, time? }; throws with a readable message when there is no GPS */
+/** -> { lat, lon, alt?, points?, track? [[lat, lon]…], dir?, focal35?, source, date?, time? }; throws with a readable message when there is no GPS */
 export async function readGps(file) {
   const fromName = nameDate(file.name);
   const ext = (file.name.split('.').pop() || '').toLowerCase();
@@ -120,3 +124,14 @@ export function parseLatLon(text) {
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
+
+/** a photo's GPS, compass direction and 35 mm focal length, as far as it has them -> { gps: {lat, lon} | null, dir?, focal35? } */
+export async function photoInfo(file) {
+  try {
+    const g = await readGps(file);
+    return { gps: { lat: g.lat, lon: g.lon }, dir: g.dir, focal35: g.focal35 };
+  } catch (e) {
+    const x = await exif(file).catch(() => null);
+    return { gps: null, focal35: x?.focal35 };
+  }
+}

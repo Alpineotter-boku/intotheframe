@@ -34,8 +34,8 @@ export function createPlaces({ onPick, toast }) {
         <span>${esc(j.step)} ${Math.round(j.frac * 100)}%</span><i class="bar-in" style="width:${j.frac * 100}%"></i></div>`).join('')
       + shown.map(({ p, d }) => `<div class="scene" data-id="${esc(p.id)}" tabindex="0" role="button">
         <img src="${thumbUrl(p)}" alt="" loading="lazy"><b>${esc(p.name)}${p.status !== 'ready' ? ' <em>(올리는 중)</em>' : ''}</b>
-        <span>${esc(p.place)}${d !== null ? ` · 사진에서 ${d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`}` : ''}${!p.geo ? ' · 위치 없음' : ''}</span>
-        ${admin ? `<span class="admin-row"><button data-a="geo">위치</button><button data-a="del">지우기</button></span>` : ''}</div>`).join('')
+        <span>${esc(p.place)}${d !== null ? ` · 사진에서 ${d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`}` : ''}${!p.geo ? ' · 위치 없음' : admin ? (p.align ? ' · GPS 맞춤 완료' : ' · GPS 맞춤 필요') : ''}</span>
+        ${admin ? `<span class="admin-row"><button data-a="video">원본 영상 GPS</button><button data-a="geo">위치</button><button data-a="del">지우기</button></span>` : ''}</div>`).join('')
       || '<p class="empty">아직 장소가 없습니다</p>';
   }
 
@@ -44,12 +44,21 @@ export function createPlaces({ onPick, toast }) {
     const p = list.find((x) => x.id === card.dataset.id); if (!p) return;
     const a = e.target.closest('button')?.dataset.a;
     try {
+      if (a === 'video') {
+        const f = await pickFile();
+        if (!f) return;
+        toast('원본 영상에서 GPS를 읽는 중…');
+        const g = await readGps(f);
+        await saveGps(p.id, g);
+        toast(`'${p.name}'에 GPS를 넣었습니다 (${g.source}${g.track ? ` · 경로 ${g.track.length}점` : ''}). 장면을 열어 'GPS 맞추기'를 해 주세요`);
+        return refresh();
+      }
       if (a === 'geo') {
         const t = prompt(`'${p.name}'의 위치 (위도, 경도 — 지도에서 복사, 비우면 지움)`, p.geo ? `${p.geo.lat}, ${p.geo.lon}` : '');
         if (t === null) return;
         const g = t.trim() ? parseLatLon(t) : null;
         if (t.trim() && !g) { toast('위도, 경도를 읽지 못했습니다 (예: 37.5759, 126.9768)'); return; }
-        await call('PATCH', `places/${p.id}`, { geo: g });
+        await call('PATCH', `places/${p.id}`, { geo: g, align: null });
         return refresh();
       }
       if (a === 'del') {
@@ -86,13 +95,13 @@ export function createPlaces({ onPick, toast }) {
     if (!/\.ply$/i.test(f.name)) { toast('.ply 파일만 올릴 수 있습니다'); return; }
     $('plyName').value = f.name.replace(/\.ply$/i, '');
     $('plyPlace').value = ''; $('plyGeo').value = '';
-    $('plyDlg').plyFile = f;
+    $('plyDlg').plyFile = f; $('plyDlg').gps = null;
     $('plyDlg').showModal();
   });
   $('plyGps').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
-    try { const g = await readGps(f); $('plyGeo').value = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`; } catch (err) { toast(err.message); }
+    try { const g = await readGps(f); $('plyGeo').value = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`; $('plyDlg').gps = g; toast(`${g.source}에서 위치를 읽었습니다${g.track ? ` (경로 ${g.track.length}점)` : ''}`); } catch (err) { toast(err.message); }
   });
   $('plyCancel').addEventListener('click', () => $('plyDlg').close());
   $('plyForm').addEventListener('submit', (e) => {
@@ -100,8 +109,25 @@ export function createPlaces({ onPick, toast }) {
     const f = $('plyDlg').plyFile, geoText = $('plyGeo').value.trim(), geo = geoText ? parseLatLon(geoText) : null;
     if (geoText && !geo) { toast('위도, 경도를 읽지 못했습니다 (예: 37.5759, 126.9768)'); return; }
     $('plyDlg').close();
-    addPly(f, { name: $('plyName').value.trim() || f.name, place: $('plyPlace').value.trim(), geo });
+    const g = $('plyDlg').gps;                      // the track only if the typed position is still the one read
+    const track = g?.track && geo && Math.abs(geo.lat - g.lat) < 1e-5 && Math.abs(geo.lon - g.lon) < 1e-5 ? g : null;
+    addPly(f, { name: $('plyName').value.trim() || f.name, place: $('plyPlace').value.trim(), geo, gps: track });
   });
+
+  /** a file from a one-off picker (any type: Insta360 .insv, .mp4, .mov, photos) */
+  function pickFile() {
+    return new Promise((ok) => {
+      const i = document.createElement('input'); i.type = 'file';
+      i.onchange = () => ok(i.files[0] || null);
+      i.click();
+    });
+  }
+  /** place GPS from a capture: geo = mean of the fixes, the path into <id>/track.json; a new reference point
+   *  invalidates an earlier GPS fit */
+  async function saveGps(id, g) {
+    if (g.track) await put(`places/${id}/files/track.json`, new Blob([JSON.stringify(g.track)], { type: 'application/json' }), () => {});
+    await call('PATCH', `places/${id}`, { geo: { lat: g.lat, lon: g.lon }, track: !!g.track, align: null });
+  }
 
   function convert(file, onProgress) {
     return new Promise((resolve, reject) => {
@@ -126,7 +152,7 @@ export function createPlaces({ onPick, toast }) {
       x.send(body);
     });
   }
-  async function addPly(file, { name, place, geo }) {
+  async function addPly(file, { name, place, geo, gps }) {
     const job = { name, step: '변환 중', frac: 0 };
     jobs.push(job); render();
     let last = 0;
@@ -153,6 +179,7 @@ export function createPlaces({ onPick, toast }) {
         }
       }));
       if (r.thumb) await put(`places/${id}/files/thumb.jpg`, r.thumb, () => {}).catch(() => {});
+      if (gps) await saveGps(id, gps).catch(() => {});
       await call('POST', `places/${id}/complete`);
       toast(`'${name}'을(를) 올렸습니다`);
     } catch (e) {

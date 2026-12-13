@@ -41,6 +41,8 @@ Chrome (message asks for JPEG).
 | photoin.js | photo dialog: file / drop (GPS via gps.js) or QR (qrcode-generator from CDN) + polling the relay every 1.5 s |
 | phone.html · phone.js | phone page from the QR (`?r=<code>`): pick, read GPS, shrink, PUT to the relay |
 | intro.js | first screen canvas |
+| geoalign.js | GPS <-> scene (Previz conventions: north heading, metres per unit, anchor), photoPose; asserts at load |
+| gpsfit.js | GPS 맞추기 panel (admin) |
 | gps.js | readGps / parseLatLon, copied from Previz geo.js (Insta360, phone video, EXIF) |
 | billboard.js | cut-out cards in PlayCanvas (from Previz people3d.js): alpha test, writes depth, turns to the camera about the vertical |
 | segment.js | people segmentation in the browser: MediaPipe tasks-vision 0.10.14 selfie_multiclass_256x256 (CDN, CPU) |
@@ -62,6 +64,20 @@ Chrome (message asks for JPEG).
   older than 10 min on each upload; a lifecycle rule deletes anything left after 1 day.
 - Place ids: new ones `YYYYMMDD-xxxxxx`; the first scene is `gangnam` (uploaded by hand before the Worker existed).
 
+## GPS (where a photo was taken -> the camera starts there)
+
+1. Place GPS (admin): 장소 목록 → 원본 영상 GPS (or in the new-place dialog): gps.js readGps on the capture video.
+   geo = mean of the fixes; an Insta360 path (≤600 fixes) goes to R2 `<id>/track.json`, place.track = true.
+   New GPS clears align.
+2. GPS 맞추기 (admin, in the scene; gpsfit.js): the path is drawn on a 2D canvas over the scene (yellow), the reference
+   point (white cross) and north (red, 10 m). 방향 / 크기 sliders, 기준점 찍기 (click the floor; the click is kept from the
+   viewer), 위에서 보기 (top view over the cross). Saved as place.align { north, scale (m per unit), anchor [x, z] }.
+   A PLY has no north or metric scale, so this step can't be skipped.
+3. Photo: gps.js photoInfo -> { gps, dir (EXIF GPSImgDirection), focal35 (EXIF FocalLengthIn35mmFilm) }; the phone
+   page sends them as ?lat&lon&dir&focal. If the place has align, geoalign.js photoPose puts the camera at the photo's
+   GPS, 1.5 m above the floor, looking along dir (or the start view's direction without dir); 화각 = focal35. Then the
+   usual manual fine-tuning. Expect metres of GPS error in a city.
+
 ## How alignment works
 
 - The photo is fitted (contain) and centred over the canvas, so the lens axis stays at the centre (no projection offset).
@@ -71,11 +87,15 @@ Chrome (message asks for JPEG).
   below the eye, ray onto the plane y = scene.ground. Height = box height / photo height · 2 · depth · tan(photo vfov/2).
 - All people in a photo become one card (one bounding box).
 
-## Where things stand (2026-12-13)
+## Where things stand (2026-12-13, GPS added the same day)
 
 Done, checked in the browser (local): first screen, place list from the Worker, photo dialog with QR, phone page → relay →
 screen (no GPS → list → scene → alignment), PLY conversion in the browser (upload refused without the key, as it should be),
 alignment / cut-out / billboard (2026-12-10). Worker relay checked with curl (put, take, deleted after taking).
+
+Checked for GPS (local, with a place given geo / align only in the page and a made-up path): EXIF GPS / direction /
+35 mm focal read from a test JPEG, the camera goes to the computed pose and direction, 화각 set, GPS 맞추기 drawing,
+sliders, top view, 기준점 찍기. Not checked: saving align / track (needs ADMIN_KEY), a real Insta360 track.
 
 Not checked: PLY upload with the real admin key (owner sets ADMIN_KEY first), GPS auto-pick with a real geotagged photo
 (no place has GPS yet: set 강남's with 위치), QR from a real phone on the live site.

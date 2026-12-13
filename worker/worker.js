@@ -4,27 +4,28 @@
 // RELAY = R2 intotheframe-relay (private: photos sent from a phone, kept minutes). Secret ADMIN_KEY (npx wrangler secret put ADMIN_KEY).
 //
 // BUCKET layout: places.json [{ id, name, place, splats, view {eye, target}, ground, level, geo {lat, lon} | null,
-//   status uploading|ready, created, thumb_v }] · <id>/lod-meta.json · <id>/<level>_<n>/*.webp|json · <id>/thumb.jpg
+//   align { north, scale, anchor [x, z] } | null, track (bool), status uploading|ready, created, thumb_v }]
+//   <id>/track.json: the capture's GPS path [[lat, lon]…] (from an Insta360 video) · <id>/lod-meta.json · <id>/<level>_<n>/*.webp|json · <id>/thumb.jpg
 //
 // GET    /places                      the list (ready ones; with the admin key also unfinished)
 // POST   /places                      (admin) { name, place, info (converter), geo } -> new entry, status uploading
 // PUT    /places/<id>/files/<path>    (admin) one converted file, or thumb.jpg
 // POST   /places/<id>/complete        (admin) status ready
-// PATCH  /places/<id>                 (admin) { name, place, geo, view, ground }
+// PATCH  /places/<id>                 (admin) { name, place, geo, view, ground, align, track }
 // DELETE /places/<id>                 (admin) the entry and its files
 // GET    /admin                       (admin) 200 if the key is right
-// PUT    /relay/<code>?lat&lon        a phone sends a photo (image/*, ≤ 20 MB) for the screen showing that code's QR
+// PUT    /relay/<code>?lat&lon&dir&focal        a phone sends a photo (image/*, ≤ 20 MB) for the screen showing that code's QR
 // GET    /relay/<code>                the screen takes it (204 = not yet); taking it deletes it. Older than 10 min: deleted.
 
 const FILE_MAX = 95 * 1024 * 1024, PHOTO_MAX = 20 * 1024 * 1024, RELAY_TTL = 10 * 60e3;
-const SCENE_FILE = /^(lod-meta\.json|thumb\.jpg|[0-9]{1,3}_[0-9]{1,6}\/[a-z0-9_]{1,40}\.(webp|json))$/i;
+const SCENE_FILE = /^(lod-meta\.json|thumb\.jpg|track\.json|[0-9]{1,3}_[0-9]{1,6}\/[a-z0-9_]{1,40}\.(webp|json))$/i;
 const TYPES = { webp: 'image/webp', json: 'application/json', jpg: 'image/jpeg' };
 const CODE = /^[a-z0-9]{16,40}$/;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Expose-Headers': 'X-Lat, X-Lon',
+  'Access-Control-Expose-Headers': 'X-Lat, X-Lon, X-Dir, X-Focal',
   'Access-Control-Max-Age': '86400',
 };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -36,6 +37,12 @@ const vec3 = (v) => (Array.isArray(v) && v.length === 3 && v.every((x) => num(x)
 function geoOf(g) {
   const lat = num(g?.lat), lon = num(g?.lon);
   return lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+/** GPS -> scene: north = heading of north in the scene (deg), scale = metres per scene unit, anchor = scene [x, z] at geo */
+function alignOf(a) {
+  const north = num(a?.north), scale = num(a?.scale), anchor = a?.anchor;
+  if (north === null || !(scale > 0) || !Array.isArray(anchor) || anchor.length !== 2 || anchor.some((x) => num(x) === null)) return null;
+  return { north: ((north % 360) + 360) % 360, scale, anchor };
 }
 function newId() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -112,6 +119,8 @@ async function places(req, env, p) {
     if ('place' in body) e.place = text(body.place, 80);
     if ('geo' in body) e.geo = geoOf(body.geo);
     if ('ground' in body) e.ground = num(body.ground);
+    if ('track' in body) e.track = !!body.track;
+    if ('align' in body) e.align = alignOf(body.align);
     if ('view' in body && vec3(body.view?.eye) && vec3(body.view?.target)) e.view = { eye: body.view.eye, target: body.view.target };
     await writePlaces(env, list);
     return json(e);
@@ -134,7 +143,11 @@ async function relay(req, env, code) {
     if (!/^image\//.test(type)) return fail('사진 파일만 보낼 수 있습니다', 400);
     if (Number(req.headers.get('Content-Length') || 0) > PHOTO_MAX) return fail('사진이 너무 큽니다 (20 MB까지)', 413);
     const u = new URL(req.url), g = geoOf({ lat: parseFloat(u.searchParams.get('lat')), lon: parseFloat(u.searchParams.get('lon')) });
-    await env.RELAY.put(key, req.body, { httpMetadata: { contentType: type }, customMetadata: g ? { lat: String(g.lat), lon: String(g.lon) } : {} });
+    const meta = g ? { lat: String(g.lat), lon: String(g.lon) } : {};
+    const dir = parseFloat(u.searchParams.get('dir')), focal = parseFloat(u.searchParams.get('focal'));
+    if (Number.isFinite(dir)) meta.dir = String(dir);
+    if (focal > 0 && focal < 2000) meta.focal = String(focal);
+    await env.RELAY.put(key, req.body, { httpMetadata: { contentType: type }, customMetadata: meta });
     // sweep photos nobody took
     const old = (await listAll(env.RELAY, 'photo/')).filter((o) => Date.now() - o.uploaded.getTime() > RELAY_TTL).map((o) => o.key);
     if (old.length) await env.RELAY.delete(old);
@@ -145,7 +158,10 @@ async function relay(req, env, code) {
     if (!o || Date.now() - o.uploaded.getTime() > RELAY_TTL) return new Response(null, { status: 204, headers: CORS });
     const h = new Headers({ ...CORS, 'Cache-Control': 'no-store' });
     o.writeHttpMetadata(h);
-    if (o.customMetadata?.lat) { h.set('X-Lat', o.customMetadata.lat); h.set('X-Lon', o.customMetadata.lon); }
+    const cm = o.customMetadata || {};
+    if (cm.lat) { h.set('X-Lat', cm.lat); h.set('X-Lon', cm.lon); }
+    if (cm.dir) h.set('X-Dir', cm.dir);
+    if (cm.focal) h.set('X-Focal', cm.focal);
     const buf = await o.arrayBuffer();
     await env.RELAY.delete(key);                    // taken: gone from the server
     return new Response(buf, { headers: h });

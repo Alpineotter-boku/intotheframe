@@ -1,7 +1,7 @@
 // Getting a photo in: from this computer (file / drag and drop: USB, mail download …) or from a phone (QR -> phone.html
-// -> the Worker's relay -> here). Resolves { blob, gps: {lat, lon} | null } or null when closed.
+// -> the Worker's relay -> here). Resolves { blob, gps: {lat, lon} | null, dir?, focal35? } or null when closed.
 import { API } from './config.js';
-import { readGps } from './gps.js';
+import { photoInfo } from './gps.js';
 
 const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm';
 const $ = (id) => document.getElementById(id);
@@ -11,10 +11,6 @@ function newCode() {
   return [...crypto.getRandomValues(new Uint8Array(20))].map((b) => abc[b % abc.length]).join('');
 }
 
-/** GPS of a file from this computer, or null (no GPS is normal) */
-async function gpsOf(file) {
-  try { const g = await readGps(file); return { lat: g.lat, lon: g.lon }; } catch (e) { return null; }
-}
 
 export function pickPhoto() {
   const dlg = $('photoIn');
@@ -40,13 +36,13 @@ export function pickPhoto() {
     };
     $('pickFile').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = '';
-      if (f) finish({ blob: f, gps: await gpsOf(f) });
+      if (f) finish({ blob: f, ...(await photoInfo(f)) });
     };
     dlg.ondragover = (e) => e.preventDefault();
     dlg.ondrop = async (e) => {
       e.preventDefault();
       const f = [...(e.dataTransfer.files || [])].find((x) => x.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(x.name));
-      if (f) finish({ blob: f, gps: await gpsOf(f) });
+      if (f) finish({ blob: f, ...(await photoInfo(f)) });
     };
     dlg.onclose = () => finish(null);
     $('photoClose').onclick = () => finish(null);
@@ -57,7 +53,9 @@ export function pickPhoto() {
         const r = await fetch(`${API}/relay/${code}`, { cache: 'no-store' });
         if (r.status === 200) {
           const lat = parseFloat(r.headers.get('X-Lat')), lon = parseFloat(r.headers.get('X-Lon'));
-          finish({ blob: await r.blob(), gps: Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null });
+          const dir = parseFloat(r.headers.get('X-Dir')), focal35 = parseFloat(r.headers.get('X-Focal'));
+          finish({ blob: await r.blob(), gps: Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null,
+            dir: Number.isFinite(dir) ? dir : undefined, focal35: focal35 > 0 ? focal35 : undefined });
           return;
         }
       } catch (e) { /* offline for a moment: try again */ }

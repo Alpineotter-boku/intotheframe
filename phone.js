@@ -1,6 +1,6 @@
 // Phone side of the QR: pick a photo, read its GPS here (the shrunk copy has no EXIF), shrink it, send it to the relay.
 import { API } from './config.js';
-import { readGps } from './gps.js';
+import { photoInfo } from './gps.js';
 
 const $ = (id) => document.getElementById(id);
 const code = new URLSearchParams(location.search).get('r') || '';
@@ -11,8 +11,7 @@ $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f || !code) return;
   say('준비 중…');
-  let gps = null;
-  try { gps = await readGps(f); } catch (err) { /* no GPS: the screen asks for the place */ }
+  const info = await photoInfo(f), gps = info.gps;   // no GPS: the screen asks for the place
   let blob = f;
   try {
     const bmp = await createImageBitmap(f);
@@ -24,8 +23,11 @@ $('file').addEventListener('change', async (e) => {
   $('preview').src = URL.createObjectURL(blob); $('preview').hidden = false;
   say('보내는 중…');
   try {
-    const q = gps ? `?lat=${gps.lat}&lon=${gps.lon}` : '';
-    const r = await fetch(`${API}/relay/${code}${q}`, { method: 'PUT', headers: { 'Content-Type': blob.type || 'image/jpeg' }, body: blob });
+    const q = new URLSearchParams();
+    if (gps) { q.set('lat', gps.lat); q.set('lon', gps.lon); }
+    if (Number.isFinite(info.dir)) q.set('dir', info.dir);
+    if (info.focal35) q.set('focal', info.focal35);
+    const r = await fetch(`${API}/relay/${code}?${q}`, { method: 'PUT', headers: { 'Content-Type': blob.type || 'image/jpeg' }, body: blob });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
     say(gps ? '보냈습니다. 화면을 봐 주세요.' : '보냈습니다. 사진에 위치 정보가 없어 화면에서 장소를 골라야 합니다.');
   } catch (err) { say(`보내지 못했습니다: ${err.message}`); }
