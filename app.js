@@ -6,7 +6,7 @@ import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
 import { Quat, Vec3 } from 'playcanvas';
 import { createBillboards } from './billboard.js';
-import { cutPeople } from './segment.js';
+import { cutPeople, feetOf } from './segment.js?v=2';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
@@ -226,15 +226,26 @@ $('confirm').addEventListener('click', async () => {
     if (!cut) { msg('사진에서 사람을 찾지 못했습니다', 3500); return; }
     const r = photoRect(), W = photo.img.naturalWidth, H = photo.img.naturalHeight;
     const [x0, y0, x1, y1] = cut.box;
-    // feet: bottom middle of the cut-out, on screen
-    const sx = r.x + ((x0 + x1) / 2 / W) * r.w, sy = r.y + (y1 / H) * r.h;
-    const feet = await floorAt(sx, sy, eye);
+    const screen = (px, py) => [r.x + (px / W) * r.w, r.y + (py / H) * r.h];
+    // feet: where the pose model puts them (also behind a desk), never above the cut-out's bottom
+    const pf = await feetOf(photo.img, cut.box).catch((e) => { console.warn(e); return null; });
+    const [fx, fy] = pf ? [pf[0], Math.max(pf[1], y1)] : [(x0 + x1) / 2, y1];
+    const feet = await floorAt(...screen(fx, fy), eye);
     if (!feet) { msg('발밑의 바닥을 찾지 못했습니다. 시점을 조금 바꿔 다시 확정해 보세요', 4000); return; }
-    // size: the photo's height spans 2·depth·tan(half fov of the photo) at the feet's depth
-    const depth = new Vec3().sub2(feet, eye).dot(fwd);
-    const tanPhoto = tanHalfV() * r.h / r.ch;
-    const h = ((y1 - y0) / H) * 2 * depth * tanPhoto, w = h * (x1 - x0) / (y1 - y0);
-    boards.add({ canvas: cut.canvas, feet: [feet.x, feet.y, feet.z], h, w });
+    // the card stands in the vertical plane through the feet, facing the camera; the cut-out (perhaps knees up) is
+    // where the photo's rays meet that plane, so it lifts off the floor when the legs are hidden
+    const n = new Vec3(feet.x - eye.x, 0, feet.z - eye.z).normalize();
+    const onPlane = (px, py) => {
+      const [sx, sy] = screen(px, py), c = viewer.app.graphicsDevice.canvas.getBoundingClientRect();
+      const d = cam.camera.screenToWorld(sx - c.left, sy - c.top, 100, new Vec3()).sub(eye);
+      const t = new Vec3().sub2(feet, eye).dot(n) / d.dot(n);
+      return new Vec3(eye.x + d.x * t, eye.y + d.y * t, eye.z + d.z * t);
+    };
+    const top = onPlane((x0 + x1) / 2, y0), bottom = onPlane((x0 + x1) / 2, y1);
+    const h = top.y - bottom.y, w = h * (x1 - x0) / (y1 - y0);
+    // shortcut: anchored under the cut-out's middle, which is the feet's spot only when the person stands upright
+    const base = [bottom.x, bottom.y, bottom.z];
+    boards.add({ canvas: cut.canvas, feet: base, h, w });
     photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false;
     msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
   } catch (err) {
@@ -244,18 +255,27 @@ $('confirm').addEventListener('click', async () => {
 
 /** the floor under screen point (sx, sy): the splat surface there (picker), else the scene's ground plane.
  *  Feet are often hidden behind a chair or desk in the photo; a hit well above the ground is that furniture, not the floor. */
-const FLOOR_TOL = 0.3;   // scene units; shortcut: one number for every capture, per-place tolerance if scales differ a lot
+const FLOOR_TOL = 0.35;  // scene units; shortcut: one number for every capture, per-place tolerance if scales differ a lot
 async function floorAt(sx, sy, eye) {
   const c = viewer.app.graphicsDevice.canvas.getBoundingClientRect();
-  const hit = await viewer.picker?.pickSurface((sx - c.left) / c.width, (sy - c.top) / c.height).catch(() => null);
-  const onFloor = (y) => !Number.isFinite(scene.ground) || Math.abs(y - scene.ground) < FLOOR_TOL;
-  if (hit && hit.position.y < eye.y && onFloor(hit.position.y)) return new Vec3(hit.position.x, hit.position.y, hit.position.z);
+  const pick = (x, y) => viewer.picker?.pickSurface(Math.min(1, Math.max(0, (x - c.left) / c.width)), Math.min(1, Math.max(0, (y - c.top) / c.height))).catch(() => null);
+  const near = (y) => !Number.isFinite(scene.ground) || Math.abs(y - scene.ground) < FLOOR_TOL;
+  const hit = await pick(sx, sy);
+  if (hit && hit.position.y < eye.y && near(hit.position.y) && sy <= c.bottom) return hit.position.clone();
   if (!Number.isFinite(scene.ground)) return null;
-  const far = cam.camera.screenToWorld(sx - c.left, sy - c.top, 100, new Vec3());
-  const dir = far.sub(eye);
+  // the feet are hidden (desk, chair) or off the photo: the floor height around them (captures are rarely level),
+  // from the floor that shows nearby, else the place's ground
+  const ys = [];
+  for (const dx of [-0.2, -0.1, 0, 0.1, 0.2]) for (const dy of [-0.08, -0.03, 0.02, 0.07]) {
+    const h = await pick(sx + dx * c.width, sy + dy * c.height);
+    if (h && h.position.y < eye.y && near(h.position.y)) ys.push(h.position.y);
+  }
+  ys.sort((p, q) => p - q);
+  const floorY = ys.length >= 3 ? ys[ys.length >> 1] : scene.ground;
+  const dir = cam.camera.screenToWorld(sx - c.left, sy - c.top, 100, new Vec3()).sub(eye);
   if (dir.y >= -1e-6) return null;                  // looking at or above the horizon
-  const t = (scene.ground - eye.y) / dir.y;
-  return new Vec3(eye.x + dir.x * t, scene.ground, eye.z + dir.z * t);
+  const t = (floorY - eye.y) / dir.y;
+  return new Vec3(eye.x + dir.x * t, floorY, eye.z + dir.z * t);
 }
 
 // shortcut (from Previz shots.js): the viewer has no "fly to pose", so lend it a one-off annotation and take it back;

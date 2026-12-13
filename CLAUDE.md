@@ -105,8 +105,11 @@ modules are cached per ?v=, use a fresh number.
 - The photo is fitted (contain) and centred over the canvas, so the lens axis stays at the centre (no projection offset).
 - 화각 slider = 35 mm-equivalent focal length of the photo; the camera's vertical fov is set each frame after the viewer's
   update so the photo rectangle covers that field of view: tan(vfov/2) = canvasH / photoDiag(px) · 21.635 / f.
-- Confirm: pose = current camera. Feet = bottom middle of the people's bounding box → `viewer.picker.pickSurface`; if no hit
-  below the eye, ray onto the plane y = scene.ground. Height = box height / photo height · 2 · depth · tan(photo vfov/2).
+- Confirm: pose = current camera. Feet = where MediaPipe pose landmarker (segment.js feetOf) puts the heels/toes, also when
+  a desk or chair hides them (never above the cut-out's bottom). Floor there: the pick if it is floor (within 0.35 of
+  scene.ground), else the median height of floor picks around it (captures are not level: FutureLab's floor varies
+  ~0.5 units), else scene.ground. The card stands in the vertical plane through the feet, facing the camera; the cut-out
+  goes where the photo's rays meet that plane, so hidden legs lift its bottom off the floor and the size is exact.
 - All people in a photo become one card (one bounding box).
 
 ## Where things stand (2026-12-13, GPS added the same day)

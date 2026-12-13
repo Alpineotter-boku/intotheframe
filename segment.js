@@ -50,3 +50,24 @@ export async function cutPeople(img) {
   out.getContext('2d').drawImage(src, -x0, -y0);
   return { canvas: out, box: [x0, y0, x1 + 1, y1 + 1] };
 }
+
+// Where the feet are, even when a desk or chair hides them: MediaPipe pose landmarker (Apache-2.0) predicts the whole
+// body, hidden joints included. Returns the photo pixel under the feet [x, y], or null (then the cut-out's bottom is used).
+const POSE_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task';
+let poser = null;
+export async function feetOf(img, box) {
+  if (!poser) {
+    const { FilesetResolver, PoseLandmarker } = await import(`${TV}/vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${TV}/wasm`);
+    poser = await PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: POSE_MODEL, delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 4 });
+  }
+  const W = img.naturalWidth, H = img.naturalHeight, [x0, y0, x1, y1] = box;
+  // the biggest person whose hips are inside the cut-out
+  const people = poser.detect(img).landmarks
+    .map((l) => ({ l, hx: (l[23].x + l[24].x) / 2 * W, hy: (l[23].y + l[24].y) / 2 * H, size: Math.abs((l[23].y + l[24].y) / 2 - (l[11].y + l[12].y) / 2) }))
+    .filter((p) => p.hx >= x0 && p.hx <= x1 && p.hy >= y0 && p.hy <= y1)
+    .sort((a, b) => b.size - a.size);
+  if (!people.length) return null;
+  const l = people[0].l, heels = [l[29], l[30], l[31], l[32]];  // heels and toes
+  return [heels.reduce((s, p) => s + p.x, 0) / 4 * W, Math.max(...heels.map((p) => p.y)) * H];
+}
