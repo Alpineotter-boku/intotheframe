@@ -25,38 +25,37 @@
   .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
   header.hero { text-align: center; padding: 96px 24px 72px; background: var(--bg); }
   header.hero h1 { margin: 0; font-size: clamp(44px, 6.6vw, 84px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
-  header.hero p { margin: 22px auto 0; max-width: 760px; font-size: clamp(20px, 2.4vw, 27px); color: var(--sub); }
+  header.hero p { margin: 22px auto 0; max-width: 820px; font-size: clamp(23px, 2.6vw, 30px); color: var(--sub); }
   section { padding: 88px 0; border-bottom: 1px solid #f0f0f2; }
-  .eyebrow { font-size: 18px; font-weight: 600; color: var(--blue); margin: 0 0 8px; }
+  .eyebrow { font-size: 21px; font-weight: 600; color: var(--blue); margin: 0 0 8px; }
   h2 { margin: 0 0 18px; font-size: clamp(34px, 4.6vw, 54px); font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
-  .lead { font-size: clamp(20px, 2vw, 24px); color: var(--sub); max-width: 820px; margin: 0 0 40px; }
+  .lead { font-size: clamp(24px, 2.6vw, 30px); color: var(--sub); max-width: 820px; margin: 0 0 40px; }
   figure { margin: 0; background: var(--bg); border-radius: 24px; padding: 28px; }
   figure svg { display: block; width: 100%; height: auto; }
-  figcaption { margin-top: 16px; font-size: 19px; color: var(--sub); text-align: center; }
-  .steps { display: grid; gap: 20px; grid-template-columns: repeat(4, 1fr); counter-reset: s; }
+  figcaption { margin-top: 18px; font-size: clamp(23px, 2.4vw, 26px); color: var(--sub); text-align: center; }
+  .steps { display: grid; gap: 24px; grid-template-columns: 1fr 1fr; counter-reset: s; }
   .step { background: var(--bg); border-radius: 22px; padding: 26px 24px 28px; }
   .step svg { width: 100%; height: auto; display: block; margin-bottom: 14px; }
-  .step h3 { margin: 0 0 8px; font-size: 23px; font-weight: 600; }
-  .step h3::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: 10px;
-    border-radius: 50%; background: var(--ink); color: #fff; font-size: 17px; vertical-align: 3px; }
-  .step p { margin: 0; font-size: 19px; color: var(--sub); }
+  .step h3 { margin: 0 0 10px; font-size: clamp(23px, 2.6vw, 30px); font-weight: 600; }
+  .step h3::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 38px; height: 38px; margin-right: 12px;
+    border-radius: 50%; background: var(--ink); color: #fff; font-size: 20px; vertical-align: 4px; }
+  .step p { margin: 0; font-size: clamp(23px, 2.4vw, 26px); color: var(--sub); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
-  .analogy { margin-top: 28px; padding: 20px 24px; border-left: 3px solid var(--blue); background: #f0f6fd; border-radius: 0 16px 16px 0; font-size: 21px; }
-  table { width: 100%; border-collapse: collapse; font-size: 20px; }
+  .analogy { margin-top: 28px; padding: 20px 24px; border-left: 3px solid var(--blue); background: #f0f6fd; border-radius: 0 16px 16px 0; font-size: clamp(23px, 2.4vw, 27px); }
+  table { width: 100%; border-collapse: collapse; font-size: clamp(21px, 2.2vw, 25px); }
   th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid #ececf0; vertical-align: top; }
-  th { font-size: 16px; font-weight: 600; color: var(--sub); }
+  th { font-size: 19px; font-weight: 600; color: var(--sub); }
   td:first-child { font-weight: 600; white-space: nowrap; }
   td:last-child { white-space: nowrap; }
-  td small { display: block; font-size: 15px; color: var(--sub); font-weight: 400; }
-  .note { font-size: 21px; color: var(--sub); }
-  .points { margin: 0 0 20px; padding-left: 1.3em; font-size: 22px; }
+  td small { display: block; font-size: 18px; color: var(--sub); font-weight: 400; }
+  .note { font-size: clamp(23px, 2.4vw, 27px); color: var(--sub); }
+  .points { margin: 0 0 20px; padding-left: 1.3em; font-size: clamp(24px, 2.6vw, 29px); }
   .points li { margin: 8px 0; }
   .points li::marker { color: var(--blue); font-weight: 600; }
   .cta { text-align: center; padding: 88px 24px 104px; background: var(--bg); }
   .btn { display: inline-block; padding: 12px 26px; border-radius: 980px; background: var(--blue); color: #fff; font-size: 21px; padding: 15px 34px; }
   .btn:hover { text-decoration: none; background: #0077ed; }
-  @media (max-width: 1100px) { .steps { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
   @media (max-width: 720px) { section { padding: 64px 0; } th:nth-child(3), td:nth-child(3) { display: none; } }
   @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } table { font-size: 18px; } figure { padding: 16px; border-radius: 18px; } }
 </style>
@@ -124,7 +123,7 @@
     <h2>3D 가우시안 스플래팅 <span style="color:var(--sub);font-weight:500">3DGS</span></h2>
     <p class="lead">실제 장소를 몇 분간 찍은 영상으로, 수백만 개의 작은 색 방울(가우시안)을 쌓아 만든 3D 공간입니다.</p>
     <figure>
-      <svg viewBox="0 0 900 300" role="img" aria-label="영상 프레임에서 가우시안 방울로, 방울이 모여 장면으로">
+      <svg viewBox="0 30 900 270" role="img" aria-label="영상 프레임에서 가우시안 방울로, 방울이 모여 장면으로">
         <defs>
           <filter id="b1"><feGaussianBlur stdDeviation="2.2"/></filter>
           <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#86868b"/></marker>
@@ -140,7 +139,7 @@
             <polygon points="46,54 75,34 104,54" fill="#8c6f58"/>
             <rect x="0" y="24" width="150" height="110" rx="8" fill="none" stroke="#c7d6e8"/>
           </g>
-          <text x="75" y="166" text-anchor="middle" font-size="20" fill="#1d1d1f">영상 · 사진 수백 장</text>
+          <text x="75" y="176" text-anchor="middle" font-size="30" fill="#1d1d1f">영상 · 사진 수백 장</text>
         </g>
         <line x1="240" y1="150" x2="300" y2="150" stroke="#86868b" stroke-width="2" marker-end="url(#ar)"/>
         <!-- a few gaussians, big -->
@@ -154,12 +153,12 @@
           <g fill="none" stroke="#1d1d1f" stroke-dasharray="3 3" stroke-width="1">
             <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(-25 60 60)"/>
           </g>
-          <text x="80" y="196" text-anchor="middle" font-size="20" fill="#1d1d1f">색 방울 하나</text>
+          <text x="80" y="196" text-anchor="middle" font-size="30" fill="#1d1d1f">색 방울 하나</text>
         </g>
         <line x1="545" y1="150" x2="605" y2="150" stroke="#86868b" stroke-width="2" marker-end="url(#ar)"/>
         <!-- many gaussians form the scene -->
         <g transform="translate(630 70)" id="many"></g>
-        <text x="740" y="256" text-anchor="middle" font-size="20" fill="#1d1d1f">수백만 개 = 공간</text>
+        <text x="740" y="256" text-anchor="middle" font-size="30" fill="#1d1d1f">수백만 개 = 공간</text>
       </svg>
       <figcaption>방울마다 위치·크기·방향·색을, 원래 사진과 똑같아질 때까지 컴퓨터가 맞춥니다.</figcaption>
     </figure>
