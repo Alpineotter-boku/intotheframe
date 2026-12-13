@@ -1,14 +1,14 @@
-// Cut the people out of a photo, in the browser (MediaPipe selfie multiclass segmenter, Apache-2.0; loaded from CDN on
-// first use). shortcut: the model works at 256×256 and is made for selfies, so small full-body people get rough edges;
+// Cut the people out of a photo, in the browser (MediaPipe selfie multiclass segmenter, Apache-2.0; runtime and models
+// in vendor/mp, so it works without the internet). shortcut: the model works at 256×256 and is made for selfies, so small full-body people get rough edges;
 // swap in a bigger person / matting model if the demo needs cleaner cut-outs.
-const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+const MP = new URL('./vendor/mp/', import.meta.url).href;   // @mediapipe/tasks-vision 0.10.14 + the two models
+const MODEL = `${MP}selfie_multiclass_256x256.tflite`;
 let segmenter = null;
 
 async function load() {
   if (segmenter) return segmenter;
-  const { FilesetResolver, ImageSegmenter } = await import(`${TV}/vision_bundle.mjs`);
-  const files = await FilesetResolver.forVisionTasks(`${TV}/wasm`);
+  const { FilesetResolver, ImageSegmenter } = await import(`${MP}vision_bundle.mjs`);
+  const files = await FilesetResolver.forVisionTasks(`${MP}wasm`);
   segmenter = await ImageSegmenter.createFromOptions(files, {
     baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' },
     runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false,
@@ -53,12 +53,12 @@ export async function cutPeople(img) {
 
 // Where the feet are, even when a desk or chair hides them: MediaPipe pose landmarker (Apache-2.0) predicts the whole
 // body, hidden joints included. Returns the photo pixel under the feet [x, y], or null (then the cut-out's bottom is used).
-const POSE_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task';
+const POSE_MODEL = `${MP}pose_landmarker_full.task`;
 let poser = null;
 export async function feetOf(img, box) {
   if (!poser) {
-    const { FilesetResolver, PoseLandmarker } = await import(`${TV}/vision_bundle.mjs`);
-    const files = await FilesetResolver.forVisionTasks(`${TV}/wasm`);
+    const { FilesetResolver, PoseLandmarker } = await import(`${MP}vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${MP}wasm`);
     poser = await PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: POSE_MODEL, delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 4 });
   }
   const W = img.naturalWidth, H = img.naturalHeight, [x0, y0, x1, y1] = box;
