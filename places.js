@@ -35,7 +35,7 @@ export function createPlaces({ onPick, toast }) {
       + shown.map(({ p, d }) => `<div class="scene" data-id="${esc(p.id)}" tabindex="0" role="button">
         <img src="${thumbUrl(p)}" alt="" loading="lazy"><b>${esc(p.name)}${p.status !== 'ready' ? ' <em>(올리는 중)</em>' : ''}</b>
         <span>${esc(p.place)}${d !== null ? ` · 사진에서 ${d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`}` : ''}${!p.geo ? ' · 위치 없음' : admin ? (p.align ? ' · GPS 맞춤 완료' : ' · GPS 맞춤 필요') : ''}</span>
-        ${admin ? `<span class="admin-row"><button data-a="video">원본 영상 GPS</button><button data-a="geo">위치</button><button data-a="del">지우기</button></span>` : ''}</div>`).join('')
+        ${admin ? `<span class="admin-row"><button data-a="name">이름</button><button data-a="video">원본 영상 GPS</button><button data-a="geo">위치</button><button data-a="del">지우기</button></span>` : ''}</div>`).join('')
       || '<p class="empty">아직 장소가 없습니다</p>';
   }
 
@@ -44,6 +44,15 @@ export function createPlaces({ onPick, toast }) {
     const p = list.find((x) => x.id === card.dataset.id); if (!p) return;
     const a = e.target.closest('button')?.dataset.a;
     try {
+      if (a === 'name') {
+        const name = prompt('장소 이름', p.name);
+        if (name === null) return;
+        if (!name.trim()) { toast('이름을 비울 수는 없습니다'); return; }
+        const place = prompt('주소·설명 (이름 아래 작은 글씨, 비워도 됨)', p.place || '');
+        if (place === null) return;
+        await call('PATCH', `places/${p.id}`, { name: name.trim(), place: place.trim() });
+        return refresh();
+      }
       if (a === 'video') {
         const f = await pickFile();
         if (!f) return;

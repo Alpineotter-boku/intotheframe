@@ -10,7 +10,7 @@ import { cutPeople, feetOf } from './segment.js?v=2';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
-import { sceneUrl, thumbUrl, adminKey } from './config.js';
+import { API, sceneUrl, thumbUrl, adminKey } from './config.js';
 import { photoPose } from './geoalign.js';
 import { createGpsFit } from './gpsfit.js';
 import { serverInfo, buildViews, locate } from './autoalign.js?v=11';
@@ -97,6 +97,7 @@ async function open(place) {
       const fit = createGpsFit({ viewer, place: scene, toast: (t) => msg(t, 5000) });
       $('fitBtn').hidden = false; $('fitBtn').onclick = () => fit.open();
     }
+    if (adminKey()) { $('thumbBtn').hidden = false; $('thumbBtn').onclick = saveThumb; }
     if (adminKey()) serverInfo().then((s) => {
       if (!s) return;
       $('viewsBtn').hidden = false;
@@ -148,6 +149,22 @@ function applyLens() {
   const c = cam.camera;
   c.horizontalFov = false;
   c.fov = 2 * Math.atan(tanHalfV()) * 180 / Math.PI;
+}
+
+/** admin: what the camera sees now (16:9, the photo and cut-outs included) -> the place's thumbnail */
+async function saveThumb() {
+  $('thumbBtn').disabled = true;
+  try {
+    const { width, height, data } = await viewer.captureFrame({ width: 960, height: 540 });
+    const c = new OffscreenCanvas(width, height);
+    c.getContext('2d').putImageData(new ImageData(Uint8ClampedArray.from(atob(data), (ch) => ch.charCodeAt(0)), width, height), 0, 0);
+    const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.88 });
+    const r = await fetch(`${API}/places/${scene.id}/files/thumb.jpg`, { method: 'PUT', body: blob,
+      headers: { Authorization: `Bearer ${adminKey()}`, 'Content-Type': 'image/jpeg' } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    msg('썸네일을 바꿨습니다. 장소 목록에 바로 보입니다', 3000);
+  } catch (err) { msg(`썸네일을 저장하지 못했습니다: ${err.message}`, 5000); }
+  finally { $('thumbBtn').disabled = false; }
 }
 
 /** read the file (File or Blob), shrink it to at most 2048 px (enough to align and cut out; never leaves the browser) */
