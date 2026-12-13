@@ -210,11 +210,14 @@ $('confirm').addEventListener('click', async () => {
   } finally { btn.disabled = false; }
 });
 
-/** the floor under screen point (sx, sy): the splat surface there (picker), else the scene's ground plane */
+/** the floor under screen point (sx, sy): the splat surface there (picker), else the scene's ground plane.
+ *  Feet are often hidden behind a chair or desk in the photo; a hit well above the ground is that furniture, not the floor. */
+const FLOOR_TOL = 0.3;   // scene units; shortcut: one number for every capture, per-place tolerance if scales differ a lot
 async function floorAt(sx, sy, eye) {
   const c = viewer.app.graphicsDevice.canvas.getBoundingClientRect();
   const hit = await viewer.picker?.pickSurface((sx - c.left) / c.width, (sy - c.top) / c.height).catch(() => null);
-  if (hit && hit.position.y < eye.y) return new Vec3(hit.position.x, hit.position.y, hit.position.z);
+  const onFloor = (y) => !Number.isFinite(scene.ground) || Math.abs(y - scene.ground) < FLOOR_TOL;
+  if (hit && hit.position.y < eye.y && onFloor(hit.position.y)) return new Vec3(hit.position.x, hit.position.y, hit.position.z);
   if (!Number.isFinite(scene.ground)) return null;
   const far = cam.camera.screenToWorld(sx - c.left, sy - c.top, 100, new Vec3());
   const dir = far.sub(eye);
