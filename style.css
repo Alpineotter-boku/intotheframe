@@ -212,3 +212,8 @@ body.forming .lens, body.revealing .lens { visibility: hidden; }
 /* the name and dots sit on the gaussians: frosted pills keep them readable */
 .intro-name { left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; padding: 4px 12px; border-radius: 980px; background: rgba(245,245,247,.78); backdrop-filter: blur(10px); }
 .intro-dots { left: 50%; right: auto; transform: translateX(-50%); padding: 6px 10px; border-radius: 980px; background: rgba(245,245,247,.78); backdrop-filter: blur(10px); }
+
+.home-about { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); z-index: 1;
+  color: #6e6e73; font-size: 14px; text-decoration: none; }
+.home-about:hover { color: #0071e3; text-decoration: underline; }
+@media (max-width: 640px) { .home-about { right: 0; left: 0; bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; font-size: 13px; } }

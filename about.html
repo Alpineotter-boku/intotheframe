@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Into the Frame — 어떻게 작동하나요</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap">
+<style>
+  :root { --ink: #1d1d1f; --sub: #6e6e73; --line: #d2d2d7; --blue: #0071e3; --bg: #f5f5f7; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: Pretendard, system-ui, sans-serif; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .top { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 12px 24px;
+    background: rgba(255,255,255,.8); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(0,0,0,.06); font-size: 14px; }
+  .top b { font-weight: 600; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  header.hero { text-align: center; padding: 96px 24px 72px; background: var(--bg); }
+  header.hero h1 { margin: 0; font-size: clamp(36px, 5.6vw, 64px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+  header.hero p { margin: 18px auto 0; max-width: 620px; font-size: clamp(17px, 2vw, 21px); color: var(--sub); }
+  section { padding: 88px 0; border-bottom: 1px solid #f0f0f2; }
+  .eyebrow { font-size: 14px; font-weight: 600; color: var(--blue); margin: 0 0 8px; }
+  h2 { margin: 0 0 16px; font-size: clamp(28px, 3.6vw, 40px); font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+  .lead { font-size: 19px; color: var(--sub); max-width: 720px; margin: 0 0 40px; }
+  figure { margin: 0; background: var(--bg); border-radius: 24px; padding: 28px; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { margin-top: 14px; font-size: 14px; color: var(--sub); text-align: center; }
+  .steps { display: grid; gap: 20px; grid-template-columns: repeat(4, 1fr); counter-reset: s; }
+  .step { background: var(--bg); border-radius: 20px; padding: 22px 20px 24px; }
+  .step svg { width: 100%; height: auto; display: block; margin-bottom: 14px; }
+  .step h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+  .step h3::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px;
+    border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; vertical-align: 2px; }
+  .step p { margin: 0; font-size: 15px; color: var(--sub); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .analogy { margin-top: 28px; padding: 20px 24px; border-left: 3px solid var(--blue); background: #f0f6fd; border-radius: 0 16px 16px 0; font-size: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid #ececf0; vertical-align: top; }
+  th { font-size: 13px; font-weight: 600; color: var(--sub); }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  td small { display: block; color: var(--sub); font-weight: 400; }
+  .note { font-size: 15px; color: var(--sub); }
+  .cta { text-align: center; padding: 88px 24px 104px; background: var(--bg); }
+  .btn { display: inline-block; padding: 12px 26px; border-radius: 980px; background: var(--blue); color: #fff; font-size: 17px; }
+  .btn:hover { text-decoration: none; background: #0077ed; }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } section { padding: 64px 0; } th:nth-child(3), td:nth-child(3) { display: none; } }
+  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } figure { padding: 16px; border-radius: 18px; } }
+</style>
+</head>
+<body>
+<div class="top"><a href="./">← 체험으로</a><b>Into the <em>Frame</em></b><span></span></div>
+
+<header class="hero">
+  <h1>한 장의 사진이<br>공간이 되기까지.</h1>
+  <p>사진 한 장을 올리면, 그 사진을 찍은 자리를 3D 공간에서 찾아내고 사진 속 사람을 그때 그 자리에 다시 세웁니다. 그 안에 쓰인 기술을 그림으로 풀어 봅니다.</p>
+</header>
+
+<!-- 1. 3DGS -->
+<section>
+  <div class="wrap">
+    <p class="eyebrow">공간을 기록하는 방법</p>
+    <h2>3D 가우시안 스플래팅 <span style="color:var(--sub);font-weight:500">3DGS</span></h2>
+    <p class="lead">화면 속 공간은 컴퓨터 그래픽으로 만든 모델이 아닙니다. 실제 장소를 카메라로 몇 분 동안 돌며 찍은 영상에서, 수백만 개의 작고 흐릿한 색 방울(가우시안)로 다시 만든 공간입니다.</p>
+    <figure>
+      <svg viewBox="0 0 900 300" role="img" aria-label="영상 프레임에서 가우시안 방울로, 방울이 모여 장면으로">
+        <defs>
+          <filter id="b1"><feGaussianBlur stdDeviation="2.2"/></filter>
+          <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#86868b"/></marker>
+        </defs>
+        <!-- frames -->
+        <g transform="translate(40 70)">
+          <rect x="24" y="0" width="150" height="110" rx="8" fill="#fff" stroke="#d2d2d7"/>
+          <rect x="12" y="12" width="150" height="110" rx="8" fill="#fff" stroke="#d2d2d7"/>
+          <g>
+            <rect x="0" y="24" width="150" height="110" rx="8" fill="#e8f1fb" stroke="#c7d6e8"/>
+            <rect x="0" y="94" width="150" height="40" fill="#cfe3c4"/>
+            <rect x="52" y="52" width="46" height="48" fill="#b9a58f"/>
+            <polygon points="46,54 75,34 104,54" fill="#8c6f58"/>
+            <rect x="0" y="24" width="150" height="110" rx="8" fill="none" stroke="#c7d6e8"/>
+          </g>
+          <text x="75" y="166" text-anchor="middle" font-size="15" fill="#1d1d1f">영상 · 사진 수백 장</text>
+        </g>
+        <line x1="240" y1="150" x2="300" y2="150" stroke="#86868b" stroke-width="2" marker-end="url(#ar)"/>
+        <!-- a few gaussians, big -->
+        <g transform="translate(320 60)">
+          <g filter="url(#b1)" opacity=".9">
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(-25 60 60)" fill="#4a90d9"/>
+            <ellipse cx="120" cy="50" rx="30" ry="12" transform="rotate(30 120 50)" fill="#8c6f58"/>
+            <ellipse cx="95" cy="115" rx="40" ry="14" transform="rotate(5 95 115)" fill="#7fb069"/>
+            <ellipse cx="40" cy="130" rx="22" ry="10" transform="rotate(60 40 130)" fill="#b9a58f"/>
+          </g>
+          <g fill="none" stroke="#1d1d1f" stroke-dasharray="3 3" stroke-width="1">
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(-25 60 60)"/>
+          </g>
+          <text x="80" y="196" text-anchor="middle" font-size="15" fill="#1d1d1f">가우시안 하나 = 위치·크기·방향·색·투명도</text>
+        </g>
+        <line x1="545" y1="150" x2="605" y2="150" stroke="#86868b" stroke-width="2" marker-end="url(#ar)"/>
+        <!-- many gaussians form the scene -->
+        <g transform="translate(630 70)" id="many"></g>
+        <text x="740" y="256" text-anchor="middle" font-size="15" fill="#1d1d1f">수백만 개가 모여 공간이 됨</text>
+      </svg>
+      <figcaption>방울 하나하나가 어디에, 어떤 크기·방향·색으로 있어야 원래 사진들과 똑같이 보이는지를 컴퓨터가 수천 번 고쳐 가며 맞춥니다.</figcaption>
+    </figure>
+    <div class="analogy"><b>비유하자면</b> — 점묘화를 그리는데, 점 대신 반투명한 물감 방울을 공중에 띄워 둔 것과 같습니다. 어느 쪽에서 보아도 그 방울들이 겹쳐 실제 장소처럼 보이기 때문에, 화면 안에서 자유롭게 걸어 다니며 볼 수 있습니다.</div>
+  </div>
+</section>
+
+<!-- 2. flow -->
+<section>
+  <div class="wrap">
+    <p class="eyebrow">체험의 흐름</p>
+    <h2>사진 한 장에서 일어나는 일</h2>
+    <p class="lead">사진을 올린 뒤 몇 초 동안, 화면 뒤에서는 네 단계가 차례로 진행됩니다.</p>
+    <div class="steps">
+      <div class="step">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <rect x="50" y="14" width="100" height="78" rx="6" fill="#fff" stroke="#d2d2d7"/>
+          <rect x="58" y="22" width="84" height="54" rx="3" fill="#e8f1fb"/>
+          <circle cx="100" cy="52" r="9" fill="#1d1d1f"/><rect x="92" y="60" width="16" height="16" rx="4" fill="#1d1d1f"/>
+          <path d="M150 30l20-10M150 50h24" stroke="#0071e3" stroke-width="2"/>
+          <text x="100" y="112" text-anchor="middle" font-size="11" fill="#6e6e73">GPS · 촬영 날짜 · 렌즈</text>
+        </svg>
+        <h3>사진 읽기</h3>
+        <p>사진 파일에 함께 저장된 위치(GPS), 찍은 날짜, 렌즈 정보를 읽어 어느 장소의 사진인지 먼저 고릅니다.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <rect x="10" y="20" width="76" height="58" rx="4" fill="#e8f1fb" stroke="#c7d6e8"/>
+          <rect x="114" y="20" width="76" height="58" rx="4" fill="#eee" stroke="#d2d2d7"/>
+          <g fill="#0071e3"><circle cx="30" cy="40" r="3"/><circle cx="60" cy="34" r="3"/><circle cx="48" cy="64" r="3"/><circle cx="74" cy="56" r="3"/>
+          <circle cx="136" cy="44" r="3"/><circle cx="164" cy="36" r="3"/><circle cx="152" cy="66" r="3"/><circle cx="178" cy="58" r="3"/></g>
+          <g stroke="#0071e3" stroke-width="1" opacity=".55"><path d="M30 40L136 44M60 34L164 36M48 64L152 66M74 56L178 58"/></g>
+          <text x="100" y="104" text-anchor="middle" font-size="11" fill="#6e6e73">사진 ↔ 3D 공간의 같은 점 잇기</text>
+        </svg>
+        <h3>자리 찾기</h3>
+        <p>사진과 3D 공간에서 같은 모서리·무늬를 수백 쌍 찾아 이어, 사진을 찍은 카메라의 위치와 방향을 계산합니다.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <rect x="20" y="16" width="80" height="80" rx="4" fill="#e8f1fb" stroke="#c7d6e8"/>
+          <circle cx="60" cy="44" r="10" fill="#1d1d1f"/><rect x="50" y="55" width="20" height="34" rx="6" fill="#1d1d1f"/>
+          <path d="M108 56h16" stroke="#86868b" stroke-width="2"/>
+          <rect x="130" y="16" width="56" height="80" rx="4" fill="none" stroke="#d2d2d7" stroke-dasharray="4 3"/>
+          <circle cx="158" cy="44" r="10" fill="#1d1d1f"/><rect x="148" y="55" width="20" height="34" rx="6" fill="#1d1d1f"/>
+          <g fill="#ff3b30"><circle cx="152" cy="89" r="3"/><circle cx="164" cy="89" r="3"/></g>
+          <text x="100" y="112" text-anchor="middle" font-size="11" fill="#6e6e73">사람 오려내기 + 발 위치</text>
+        </svg>
+        <h3>사람 오려내기</h3>
+        <p>사진에서 사람만 오려 내고, 몸의 관절을 찾아 발이 어디에 닿아 있었는지 알아냅니다.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <defs><filter id="b2"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
+          <g filter="url(#b2)" opacity=".8">
+            <ellipse cx="40" cy="40" rx="22" ry="8" fill="#9ec5ea"/><ellipse cx="150" cy="34" rx="26" ry="9" fill="#9ec5ea"/>
+            <ellipse cx="30" cy="80" rx="20" ry="7" fill="#b7d3a8"/><ellipse cx="170" cy="78" rx="22" ry="8" fill="#b7d3a8"/>
+            <ellipse cx="100" cy="94" rx="70" ry="9" fill="#cfe3c4"/>
+          </g>
+          <rect x="84" y="30" width="32" height="62" rx="3" fill="#fff" stroke="#d2d2d7"/>
+          <circle cx="100" cy="48" r="7" fill="#1d1d1f"/><rect x="93" y="56" width="14" height="30" rx="5" fill="#1d1d1f"/>
+          <text x="100" y="114" text-anchor="middle" font-size="11" fill="#6e6e73">그 자리에 세우고 공간이 펼쳐짐</text>
+        </svg>
+        <h3>그 자리에 세우기</h3>
+        <p>오려 낸 사람을 3D 공간의 바닥, 발이 있던 자리에 세웁니다. 그다음 사진 바깥의 공간이 천천히 펼쳐집니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. finding the spot -->
+<section>
+  <div class="wrap two">
+    <div>
+      <p class="eyebrow">자리 찾기를 조금 더</p>
+      <h2>사진은 어디서, 어느 쪽을 보고 찍었을까</h2>
+      <p class="note">미리 3D 공간 안 곳곳에서 수백 장의 "참고 화면"을 만들어 둡니다. 사진이 들어오면 ① 분위기가 가장 비슷한 참고 화면 몇 장을 고르고, ② 그 화면들과 사진 사이에서 같은 점들을 짝지은 뒤, ③ 짝지은 점들의 3D 위치로부터 카메라가 있었던 자리와 방향, 렌즈 화각을 거꾸로 계산합니다.</p>
+      <p class="note">GPS만으로는 도심에서 수 미터씩 틀리지만, 이렇게 그림을 맞추면 사진과 화면이 거의 겹칠 만큼 정확해집니다. 결과 옆에 "위치 정합 정확도"로 얼마나 잘 맞았는지 보여 줍니다.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 60 420 240" role="img" aria-label="3D 공간의 점들로부터 카메라 위치를 계산">
+        <polygon points="40,250 380,250 330,170 90,170" fill="#e9eef3"/>
+        <g fill="#0071e3"><circle cx="150" cy="120" r="5"/><circle cx="260" cy="100" r="5"/><circle cx="300" cy="190" r="5"/><circle cx="170" cy="205" r="5"/><circle cx="220" cy="150" r="5"/></g>
+        <g stroke="#0071e3" stroke-width="1.2" opacity=".5"><path d="M210 285L150 120M210 285L260 100M210 285L300 190M210 285L170 205M210 285L220 150"/></g>
+        <g transform="translate(210 285)"><rect x="-18" y="-12" width="36" height="22" rx="4" fill="#1d1d1f"/><circle r="6" fill="#fff"/></g>
+      </svg>
+      <figcaption><b style="color:#0071e3">파란 점</b>은 사진과 3D 공간에서 짝지은 같은 지점입니다. 점마다 거꾸로 선을 그으면 모두 한곳에 모이는데, 그곳이 사진을 찍은 카메라의 자리입니다.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 4. models -->
+<section>
+  <div class="wrap">
+    <p class="eyebrow">쓰인 기술과 모델</p>
+    <h2>이 체험을 이루는 것들</h2>
+    <p class="lead">모두 공개된 연구 성과를 이 체험에 맞게 엮었습니다. 사람 오려내기는 이 브라우저 안에서, 자리 찾기는 전시장 노트북의 그래픽 카드에서 돌아갑니다.</p>
+    <table>
+      <thead><tr><th>기술 · 모델</th><th>하는 일</th><th>어디서</th></tr></thead>
+      <tbody>
+        <tr><td>3D Gaussian Splatting<small>Kerbl 외, SIGGRAPH 2023</small></td><td>실제 장소를 수백만 개의 색 방울로 기록하고, 어느 방향에서든 실시간으로 다시 그립니다.</td><td>미리 만들어 둠</td></tr>
+        <tr><td>PlayCanvas · SuperSplat 뷰어</td><td>웹 브라우저에서 3D 공간을 띄우고 걸어 다니게 합니다.</td><td>브라우저</td></tr>
+        <tr><td>DINOv2<small>Meta AI</small></td><td>사진 전체의 "분위기"를 숫자로 바꿔, 가장 비슷한 참고 화면을 빠르게 고릅니다.</td><td>노트북 GPU</td></tr>
+        <tr><td>SuperPoint + LightGlue</td><td>두 그림에서 모서리·무늬 같은 특징점을 찾아 서로 같은 지점끼리 짝짓습니다.</td><td>노트북 GPU</td></tr>
+        <tr><td>MAGSAC · PnP<small>OpenCV</small></td><td>잘못 짝지은 점을 걸러 내고, 남은 점들로 카메라의 위치·방향·화각을 계산합니다.</td><td>노트북</td></tr>
+        <tr><td>MediaPipe Selfie Multiclass<small>Google</small></td><td>사진에서 사람 영역만 정교하게 오려 냅니다.</td><td>브라우저</td></tr>
+        <tr><td>MediaPipe Pose Landmarker<small>Google</small></td><td>몸의 관절을 찾아, 책상 등에 가려도 발이 있던 위치를 짐작합니다.</td><td>브라우저</td></tr>
+        <tr><td>사진 정보(EXIF · GPS)</td><td>찍은 위치·방향·날짜·렌즈 초점거리를 읽어 출발점으로 씁니다.</td><td>브라우저</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 5. privacy -->
+<section>
+  <div class="wrap">
+    <p class="eyebrow">사진은 어디로 가나요</p>
+    <h2>올린 사진은 이 자리에만 남습니다</h2>
+    <p class="note">올린 사진과 오려 낸 사람은 이 브라우저 안에만 저장되고, 위치를 찾는 계산은 전시장 노트북 안에서 끝납니다. 휴대폰으로 보낸 사진은 노트북이 받아 가는 즉시 중계 서버에서 지워집니다. 앨범에서 언제든 직접 지울 수 있습니다.</p>
+  </div>
+</section>
+
+<div class="cta">
+  <h2>이제, 당신의 사진으로.</h2>
+  <p class="note" style="margin:0 0 24px">그곳에서 찍은 사진 한 장이면 충분합니다.</p>
+  <a class="btn" href="./">체험하러 가기</a>
+</div>
+
+<script>
+// the third picture: many small gaussians forming a little scene (sky, a house, grass)
+const g = document.getElementById('many'), ns = 'http://www.w3.org/2000/svg';
+let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 520; i++) {
+  const x = r() * 220, y = r() * 150;
+  const house = x > 80 && x < 140 && y > 50 && y < 110, roof = y > 30 && y <= 50 && Math.abs(x - 110) < (y - 30) * 1.6;
+  const col = house ? '#b9a58f' : roof ? '#8c6f58' : y > 110 ? '#7fb069' : '#9ec5ea';
+  const e = document.createElementNS(ns, 'ellipse');
+  e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1));
+  e.setAttribute('rx', (2 + r() * 5).toFixed(1)); e.setAttribute('ry', (1 + r() * 2.5).toFixed(1));
+  e.setAttribute('transform', `rotate(${(r() * 180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})`);
+  e.setAttribute('fill', col); e.setAttribute('opacity', (0.45 + r() * 0.45).toFixed(2));
+  g.appendChild(e);
+}
+</script>
+</body>
+</html>

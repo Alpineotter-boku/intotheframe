@@ -21,7 +21,8 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
    soft gaussians from the wider picture, in grey; around the pointer they gather in and take the picture's own colours
    (grey + colour layers of the same gaussians, a soft disc mask); they gather outward each time, drift with the pointer. It never
    says what the demo does: people find out with their own photo. Bottom: 사진 올리기. No logos or school names anywhere public (the review may be anonymous);
-   장소 고르기 (the space without a photo) only after the ⋯ toggle next to it — the photo comes first.
+   Bottom right: "어떻게 작동하나요? ›" -> about.html (explainer for first-timers: 3DGS, the four steps, finding the spot,
+   models used, where photos go; inline SVG figures, no names). 장소 고르기 (the space without a photo) only after the ⋯ toggle next to it — the photo comes first.
    Dialogs (.dlg: name, photo in, photo ok, admin) are light sheets in the same tone.
 2. 장소 고르기 (`?view=places`): the list from the Worker. 관리자 (password) → PLY 올리기 (converted in this browser,
    then sent), 이름 (name + 주소·설명), 원본 영상 GPS, 위치 (GPS) and 지우기 per place.
