@@ -71,6 +71,7 @@ body.forming .scan::after { content: ""; position: absolute; left: 0; right: 0; 
 @media (prefers-reduced-motion: reduce) { body.forming .scan::after { animation: none; top: 0; height: 100%; background: rgba(255,255,255,.06); } }
 .home-actions .more { min-width: 0; padding-left: 18px; padding-right: 18px; }
 .photo { position: fixed; z-index: 5; pointer-events: none; outline: 1px solid rgba(255,255,255,.6); }
+.btn.toggle[aria-pressed="true"] { background: #fff; color: #111; }
 .bar { position: fixed; z-index: 10; top: 12px; left: 12px; display: flex; align-items: center; gap: 10px;
   background: rgba(20,20,20,.8); padding: 6px 10px; border-radius: 10px; backdrop-filter: blur(6px); }
 .align { position: fixed; z-index: 10; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; flex-wrap: wrap;

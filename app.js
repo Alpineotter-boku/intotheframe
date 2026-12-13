@@ -197,7 +197,7 @@ async function startAlign(got) {
   photo.on = true; photo.pose = null;
   photo.img.hidden = false; photo.img.style.opacity = 1;
   layoutPhoto();
-  $('align').hidden = true; $('goPhoto').hidden = true;
+  $('align').hidden = true; $('goPhoto').hidden = true; showPhoto(false); $('showPhoto').hidden = true;
   if (got.focal35 > 0) setFocal(Math.round(got.focal35));
   viewer.app.renderNextFrame = true;
   // the local GPU server first: the place forms from the photo with no hand work
@@ -276,7 +276,7 @@ $('confirm').addEventListener('click', async () => {
   const btn = $('confirm'); btn.disabled = true;
   try {
     if (!await standPerson()) return;
-    photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false;
+    photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false; $('showPhoto').hidden = false;
     msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
   } catch (err) {
     console.error(err); msg(`인물을 세우지 못했습니다: ${err.message}`, 5000);
@@ -287,7 +287,7 @@ $('confirm').addEventListener('click', async () => {
 async function standPerson() {
   {
     const eye = cam.getPosition().clone(), fwd = cam.forward.clone();
-    photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5] };
+    photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5], focal: photo.focal };
     msg('사진 속 인물을 찾는 중… (처음엔 모델을 내려받느라 조금 걸립니다)');
     const cut = await cutPeople(photo.img);
     if (!cut) { msg('사진에서 사람을 찾지 못했습니다', 3500); return false; }
@@ -336,7 +336,7 @@ async function formFromPhoto(got) {
   msg('사진 속 인물을 세우는 중…');
   try { await standPerson(); } catch (err) { console.error(err); }   // no person (or none found): the place still forms
   const eye = cam.getPosition().clone(), fwd = cam.forward.clone();   // copies: the camera moves on
-  photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5] };
+  photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5], focal: photo.focal };
   msg('');
   const reveal = createReveal(viewer);
   if (!reveal.hide([eye.x, eye.y, eye.z], [fwd.x, fwd.y, fwd.z])) { forming(false); return true; }
@@ -357,7 +357,7 @@ async function formFromPhoto(got) {
     setFocal(f0 + (Math.max(14, f0 * 0.65) - f0) * t);
   });
   photo.img.hidden = true; photo.img.style.opacity = $('opacity').value / 100;
-  document.body.classList.remove('revealing'); $('bar').hidden = false; $('goPhoto').hidden = false; $('facts').hidden = false;
+  document.body.classList.remove('revealing'); $('bar').hidden = false; $('goPhoto').hidden = false; $('showPhoto').hidden = false; $('facts').hidden = false;
   msg('사진 속 장소가 3D 공간으로 펼쳐졌습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 5000);
   return true;
 }
@@ -395,10 +395,20 @@ function flyTo(pose) {
   anns.push({ position: pose.target, camera: { initial: { position: pose.eye, target: pose.target, fov: 60 } } });
   try { viewer.selectAnnotation(anns.length - 1); } finally { anns.pop(); viewer.state.selectedAnnotation = null; }
 }
+/** the original photo, fully opaque, over the view (a toggle); from the photo's viewpoint it sits exactly on the place */
+function showPhoto(on) {
+  $('showPhoto').setAttribute('aria-pressed', String(on));
+  if (!photo.pose) return;
+  photo.img.hidden = !on; photo.img.style.opacity = on ? 1 : $('opacity').value / 100;
+  if (on) layoutPhoto();
+}
+$('showPhoto').addEventListener('click', () => showPhoto($('showPhoto').getAttribute('aria-pressed') !== 'true'));
 // back to the photo's own viewpoint
 $('goPhoto').addEventListener('click', () => {
   if (!photo.pose) return;
   photo.on = true;
+  if (photo.pose.focal) setFocal(photo.pose.focal);   // the photo's own lens (the reveal widens it)
+  layoutPhoto();
   flyTo(photo.pose);
 });
 
