@@ -19,7 +19,7 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
    pointer, splats inside it in colour), bottom buttons 사진 올리기 / 장소 고르기.
 2. 장소 고르기 (`?view=places`): the list from the Worker. 관리자 (password) → PLY 올리기 (converted in this browser,
    then sent), 이름 (name + 주소·설명), 원본 영상 GPS, 위치 (GPS) and 지우기 per place.
-3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel, 사진 시점으로; admin: "이 화면을 썸네일로" (captureFrame 960×540 -> PUT thumb.jpg).
+3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel, 사진 시점으로; admin: "이 화면을 썸네일·시작 시점으로" (captureFrame 960×540 -> PUT thumb.jpg, and PATCH view = where the place opens).
 
 Photo first: 사진 올리기 → photo dialog (this computer: file / drag and drop; phone: QR → phone.html) → the photo's GPS
 picks the nearest place within 3 km (NEAR_KM in app.js) → scene opens with the photo ready to align. No GPS / nothing near:

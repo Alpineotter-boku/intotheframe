@@ -10,7 +10,7 @@ import { cutPeople, feetOf } from './segment.js?v=2';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
-import { API, sceneUrl, thumbUrl, adminKey } from './config.js';
+import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js';
 import { photoPose } from './geoalign.js';
 import { createGpsFit } from './gpsfit.js';
 import { serverInfo, buildViews, locate } from './autoalign.js?v=11';
@@ -162,7 +162,11 @@ async function saveThumb() {
     const r = await fetch(`${API}/places/${scene.id}/files/thumb.jpg`, { method: 'PUT', body: blob,
       headers: { Authorization: `Bearer ${adminKey()}`, 'Content-Type': 'image/jpeg' } });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-    msg('썸네일을 바꿨습니다. 장소 목록에 바로 보입니다', 3000);
+    // the same view is where the place opens
+    const p = cam.getPosition(), f = cam.forward, r4 = (x) => Math.round(x * 1e4) / 1e4;
+    const view = { eye: [p.x, p.y, p.z].map(r4), target: [p.x + f.x * 5, p.y + f.y * 5, p.z + f.z * 5].map(r4) };
+    scene.view = (await call('PATCH', `places/${scene.id}`, { view })).view;
+    msg('썸네일과 시작 시점을 이 화면으로 바꿨습니다', 3000);
   } catch (err) { msg(`썸네일을 저장하지 못했습니다: ${err.message}`, 5000); }
   finally { $('thumbBtn').disabled = false; }
 }
