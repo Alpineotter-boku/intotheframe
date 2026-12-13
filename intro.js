@@ -4,6 +4,9 @@
 // frame looks like a window onto more. Nothing says what it does: people find that out with their own photo.
 const SRC = 'assets/home.jpg';
 const CROP = { cx: 0.4, cy: 0.46, w: 0.4 };       // what the frame shows: centre and width as fractions of the image
+// the look beyond the frame (?look=vivid to compare): mono = graphite, only the photo's light and dark; vivid = a soft
+// spectrum around the frame, shaded by the photo. Either way the colour stays inside the frame.
+const LOOK = new URLSearchParams(location.search).get('look') === 'vivid' ? 'vivid' : 'mono';
 const ASPECT = 4 / 3, BG = '#f5f5f7', COUNT = 7000, BUILD_MS = 2600;
 
 export function createIntro(canvas) {
@@ -14,6 +17,10 @@ export function createIntro(canvas) {
   let W = 0, H = 0, dpr = 1, raf = 0, frame = null, layer = null, blobs = [], drawn = 0, t0 = 0;
   let px = 0.5, py = 0.5, ox = 0, oy = 0, pixels = null, PW = 0, PH = 0;
 
+  const hsl = (h, s, l) => {                        // -> [r, g, b] 0..255
+    const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map((n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))));
+  };
   /** colour of the photo at (u, v) in 0..1 */
   const colour = (u, v) => {
     const i = (Math.min(PH - 1, Math.max(0, Math.floor(v * PH))) * PW + Math.min(PW - 1, Math.max(0, Math.floor(u * PW)))) * 4;
@@ -41,7 +48,13 @@ export function createIntro(canvas) {
       if (!dx && !dy) continue;                     // inside the frame: the photo itself
       const d = Math.min(1, Math.hypot(dx / reach, dy / (y < frame.y ? up : down)));
       if (Math.random() > (1 - d) ** 1.3) continue; // thinner farther out
-      const [r, gr, b] = colour(u, v);
+      const [r0, g0, b0] = colour(u, v), lum = (0.3 * r0 + 0.59 * g0 + 0.11 * b0) / 255;
+      let r, gr, b;
+      if (LOOK === 'mono') { r = gr = b = Math.round(30 + 150 * lum); }
+      else {
+        const hue = (Math.atan2(y - frame.y - fh / 2, x - frame.x - fw / 2) * 180 / Math.PI + 380 + 40 * Math.random()) % 360;
+        [r, gr, b] = hsl(hue, 0.85, 0.42 + 0.25 * lum);
+      }
       // close to the frame: big, dense, overlapping (the picture goes on, blurred); farther: small, sparse, faint
       blobs.push({ x, y, d, c: `${r},${gr},${b}`, a: 0.75 * (1 - d) ** 1.4 + 0.08,
         rx: (2.5 + 12 * (1 - d) ** 2) * (0.6 + Math.random() * 0.8) * fw / 500, k: 0.35 + Math.random() * 0.6, t: Math.random() * Math.PI });

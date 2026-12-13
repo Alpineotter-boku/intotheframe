@@ -17,9 +17,11 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
 
 1. First screen (`./`), light and quiet (Apple-like, #f5f5f7, blue pill button): "Into the Frame" / "한 장의 사진, 그 너머로."
    and intro.js: one photo (assets/home.jpg, a crop: CROP) in a white print frame; beyond it the same picture goes on as
-   soft gaussians coloured by the wider image (dense near the frame, sparse farther), gathering outward on open and
+   soft gaussians shaped by the wider image but not in its colours (mono graphite; ?look=vivid = a spectrum around the
+   frame), dense near the frame, sparse farther, gathering outward on open and
    drifting with the pointer. It never says what the demo does: people find out with their own photo. Bottom: 사진 올리기;
    장소 고르기 (the space without a photo) only after the ⋯ toggle next to it — the photo comes first.
+   Dialogs (.dlg: name, photo in, photo ok, admin) are light sheets in the same tone.
 2. 장소 고르기 (`?view=places`): the list from the Worker. 관리자 (password) → PLY 올리기 (converted in this browser,
    then sent), 이름 (name + 주소·설명), 원본 영상 GPS, 위치 (GPS) and 지우기 per place.
 3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel (only when the automatic fit is not available or fails), 사진 시점으로 (back to the photo's eye and its own lens), 사진 보기 (toggle: the whole photo as a panel in the space — across the photo's view at the person's distance, exact from the photo's eye; off = the person card only; billboard.js setPhoto); admin: "이 화면을 썸네일·시작 시점으로" (captureFrame 960×540 -> PUT thumb.jpg, and PATCH view = where the place opens).
