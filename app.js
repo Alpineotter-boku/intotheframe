@@ -5,7 +5,7 @@
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
 import { Quat, Vec3 } from 'playcanvas';
-import { createBillboards } from './billboard.js';
+import { createBillboards } from './billboard.js?v=2';
 import { cutPeople, feetOf } from './segment.js?v=2';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
@@ -91,7 +91,7 @@ async function open(place) {
     if (!loaded) return;
     cam = viewer.app.root.findByName('camera');
     viewer.app.on('update', applyLens);             // after the viewer's own update: the photo's field of view
-    boards = createBillboards({ app: viewer.app, getCam: () => cam });
+    boards = createBillboards({ app: viewer.app });
     window.__ready = true;
     if (adminKey() && scene.geo) {
       const fit = createGpsFit({ viewer, place: scene, toast: (t) => msg(t, 5000) });
@@ -245,7 +245,7 @@ $('confirm').addEventListener('click', async () => {
     const h = top.y - bottom.y, w = h * (x1 - x0) / (y1 - y0);
     // shortcut: anchored under the cut-out's middle, which is the feet's spot only when the person stands upright
     const base = [bottom.x, bottom.y, bottom.z];
-    boards.add({ canvas: cut.canvas, feet: base, h, w });
+    boards.add({ canvas: cut.canvas, feet: base, h, w, face: [eye.x, eye.y, eye.z] });
     photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false;
     msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
   } catch (err) {
