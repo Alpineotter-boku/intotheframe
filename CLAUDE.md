@@ -17,8 +17,8 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
 
 1. First screen (`./`), light and quiet (Apple-like, #f5f5f7, blue pill button): "Into the Frame" / "한 장의 사진, 그 너머로."
    and intro.js: one photo (assets/home.jpg, a crop: CROP) in a white print frame; beyond it the same picture goes on as
-   soft gaussians shaped by the wider image but not in its colours (mono graphite; ?look=vivid = a spectrum around the
-   frame), dense near the frame, sparse farther, gathering outward on open and
+   soft gaussians shaped by the wider image but not in its colours (a spectrum around the frame, shaded by the
+   photo's light and dark), dense near the frame, sparse farther, gathering outward on open and
    drifting with the pointer. It never says what the demo does: people find out with their own photo. Bottom: 사진 올리기;
    장소 고르기 (the space without a photo) only after the ⋯ toggle next to it — the photo comes first.
    Dialogs (.dlg: name, photo in, photo ok, admin) are light sheets in the same tone.
