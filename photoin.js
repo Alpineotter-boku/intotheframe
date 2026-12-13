@@ -1,0 +1,68 @@
+// Getting a photo in: from this computer (file / drag and drop: USB, mail download …) or from a phone (QR -> phone.html
+// -> the Worker's relay -> here). Resolves { blob, gps: {lat, lon} | null } or null when closed.
+import { API } from './config.js';
+import { readGps } from './gps.js';
+
+const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm';
+const $ = (id) => document.getElementById(id);
+
+function newCode() {
+  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+  return [...crypto.getRandomValues(new Uint8Array(20))].map((b) => abc[b % abc.length]).join('');
+}
+
+/** GPS of a file from this computer, or null (no GPS is normal) */
+async function gpsOf(file) {
+  try { const g = await readGps(file); return { lat: g.lat, lon: g.lon }; } catch (e) { return null; }
+}
+
+export function pickPhoto() {
+  const dlg = $('photoIn');
+  const code = newCode();
+  const phoneUrl = new URL(`phone.html?r=${code}`, location.href).href;
+  let done = false, poll = 0;
+  $('qrStatus').textContent = '휴대폰 카메라로 QR을 찍으면 사진을 고르는 화면이 열립니다';
+  $('qr').innerHTML = '';
+  $('qrLink').href = phoneUrl;
+  import(QR_LIB).then(({ default: qrcode }) => {
+    const q = qrcode(0, 'M'); q.addData(phoneUrl); q.make();
+    $('qr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+  }).catch(() => { $('qrStatus').textContent = 'QR을 만들지 못했습니다 (인터넷 연결 확인)'; });
+  if (/^(localhost|127\.)/.test(location.hostname)) $('qrStatus').textContent += ' (지금은 로컬 주소라 휴대폰에서 열리지 않습니다)';
+  dlg.showModal();
+
+  return new Promise((resolve) => {
+    const finish = (v) => {
+      if (done) return; done = true;
+      clearTimeout(poll); dlg.close();
+      $('pickFile').onchange = null; dlg.onclose = null; dlg.ondrop = null;
+      resolve(v);
+    };
+    $('pickFile').onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (f) finish({ blob: f, gps: await gpsOf(f) });
+    };
+    dlg.ondragover = (e) => e.preventDefault();
+    dlg.ondrop = async (e) => {
+      e.preventDefault();
+      const f = [...(e.dataTransfer.files || [])].find((x) => x.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(x.name));
+      if (f) finish({ blob: f, gps: await gpsOf(f) });
+    };
+    dlg.onclose = () => finish(null);
+    $('photoClose').onclick = () => finish(null);
+    // the phone's photo: ask every 1.5 s while the dialog is open
+    const ask = async () => {
+      if (done) return;
+      try {
+        const r = await fetch(`${API}/relay/${code}`, { cache: 'no-store' });
+        if (r.status === 200) {
+          const lat = parseFloat(r.headers.get('X-Lat')), lon = parseFloat(r.headers.get('X-Lon'));
+          finish({ blob: await r.blob(), gps: Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null });
+          return;
+        }
+      } catch (e) { /* offline for a moment: try again */ }
+      poll = setTimeout(ask, 1500);
+    };
+    poll = setTimeout(ask, 1500);
+  });
+}

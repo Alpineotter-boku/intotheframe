@@ -1,6 +1,6 @@
-# converted scene files are large: decide where they live (Pages / R2) before committing them
+# converted scene files are large: they live in R2 (see CLAUDE.md)
 scenes/*/
-!scenes/index.json
 *.ply
 .claude/
 _test/
+.wrangler/

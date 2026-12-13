@@ -1,0 +1,12 @@
+# deploy: npx wrangler deploy (from this folder). Admin key once: npx wrangler secret put ADMIN_KEY
+name = "intotheframe-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "intotheframe-scenes"
+
+[[r2_buckets]]
+binding = "RELAY"
+bucket_name = "intotheframe-relay"

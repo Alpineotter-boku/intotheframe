@@ -5,23 +5,62 @@ recorded as 3DGS; a visitor uploads a photo taken there, lines the 3D view up wi
 out and stood in the scene where they were. Talk to the owner in Korean; keep UI text Korean.
 
 - **Anonymous review**: no real name, homepage, Previz link or personal contact on any page of the demo.
-- Separate from Previz (own repo / Pages / backend if one is ever needed). Don't modify the Previz repo or original PLY files.
+  (The Worker host `*.filmbybok.workers.dev` shows in network requests; a custom domain would hide it.)
+- Separate from Previz (own repo, Pages, Worker, buckets). Don't modify the Previz repo or original PLY files.
 - Plain static site, no build. GitHub Pages: repo `Alpineotter-boku/intotheframe` (public), `main` root → https://alpineotter-boku.github.io/intotheframe/
   Push only when the owner asks.
 - `index.html` has `noindex, nofollow`; remove when the owner wants it public.
-- Bump `?v=` on style.css / app.js in index.html when they change (cache).
+- Bump `?v=` on style.css / app.js in index.html (and phone.html) when they change (cache). Other modules have no
+  version: Pages caches them up to 10 min.
+
+## Screens (index.html, one page)
+
+1. First screen (`./`): title over intro.js (a canvas of soft splats turning with the pointer; a viewfinder follows the
+   pointer, splats inside it in colour), bottom buttons 사진 올리기 / 장소 고르기.
+2. 장소 고르기 (`?view=places`): the list from the Worker. 관리자 (password) → PLY 올리기 (converted in this browser,
+   then sent), 위치 (GPS) and 지우기 per place.
+3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel, 사진 시점으로.
+
+Photo first: 사진 올리기 → photo dialog (this computer: file / drag and drop; phone: QR → phone.html) → the photo's GPS
+picks the nearest place within 3 km (NEAR_KM in app.js) → scene opens with the photo ready to align. No GPS / nothing near:
+the list (sorted by distance when there is GPS), then the scene. Place first: the scene, then 사진 올리기 there.
+Screens switch inside the page so a waiting photo survives; a second scene reloads the page (one viewer per page).
+
+Phone photos: Android's photo picker strips GPS; iPhone keeps it only with 옵션 → 위치 on. phone.js reads GPS on the phone
+(before shrinking to ≤2048 px JPEG, which drops EXIF) and sends it as ?lat&lon. HEIC from a desktop file may not decode in
+Chrome (message asks for JPEG).
 
 ## How it fits together
 
 | File | What it does |
 |---|---|
-| index.html · style.css | place list (`?` no params) or scene (`?s=<id>`): viewer, photo overlay, alignment panel |
-| app.js | viewer setup (copied from Previz viewer.js: createViewer, no gaming controls / pointer lock, picker, level), photo upload (shrunk to ≤2048 px, local only), manual alignment, confirm → cut out → floor → billboard, "사진 시점으로" |
+| index.html · style.css | the three screens + dialogs (photo in, admin, new place) |
+| app.js | screens / routing, photo-first logic, viewer setup (from Previz viewer.js: createViewer, no gaming controls / pointer lock, picker, level), alignment, confirm → cut out → floor → billboard, "사진 시점으로" |
+| config.js | host names (Worker API, R2 public URL), admin key in sessionStorage, `call()` |
+| places.js | place list, admin login, PLY → convert (vendor/st/convert-lod.js in a Web Worker, as Previz library.js) → upload 4 at a time → thumb → complete |
+| photoin.js | photo dialog: file / drop (GPS via gps.js) or QR (qrcode-generator from CDN) + polling the relay every 1.5 s |
+| phone.html · phone.js | phone page from the QR (`?r=<code>`): pick, read GPS, shrink, PUT to the relay |
+| intro.js | first screen canvas |
+| gps.js | readGps / parseLatLon, copied from Previz geo.js (Insta360, phone video, EXIF) |
 | billboard.js | cut-out cards in PlayCanvas (from Previz people3d.js): alpha test, writes depth, turns to the camera about the vertical |
 | segment.js | people segmentation in the browser: MediaPipe tasks-vision 0.10.14 selfie_multiclass_256x256 (CDN, CPU) |
-| scenes/index.json | the places: id, name, place, file (lod-meta.json), thumb, view {eye, target}, ground (y of the floor plane), level (Previz ground.level or null) |
-| scenes/<id>/ | local copy of a converted scene, **gitignored**. The site reads scenes from R2 (below) |
-| vendor/pc | PlayCanvas + supersplat-viewer, copied from Previz vendor/pc (rebuild there with tools/build.mjs) |
+| worker/ | Cloudflare Worker `intotheframe-api` (see below) |
+| vendor/pc, vendor/st | PlayCanvas + supersplat-viewer, and the PLY converter, copied from Previz vendor/ (rebuild there with tools/build.mjs) |
+| scenes/<id>/ | local copies of converted scenes, **gitignored** |
+
+## Backend (Cloudflare, separate from Previz)
+
+- Worker `intotheframe-api` → https://intotheframe-api.filmbybok.workers.dev. Code: worker/worker.js, deploy from worker/:
+  `npx wrangler deploy` (`npx wrangler login` once per computer). API list at the top of worker.js.
+- Secret `ADMIN_KEY` (the admin password): set by the owner with `npx wrangler secret put ADMIN_KEY`; never written in the repo.
+- Bucket `intotheframe-scenes` (binding BUCKET), public dev URL https://pub-86752644e08c4be5b4d86ca6102dd995.r2.dev:
+  `places.json` (the list, written only by the Worker), `<id>/lod-meta.json`, `<id>/<level>_<n>/…`, `<id>/thumb.jpg`.
+  CORS: GET/HEAD from https://alpineotter-boku.github.io and http://localhost:8096 (another local port needs
+  `npx wrangler r2 bucket cors set intotheframe-scenes --file cors.json`). r2.dev is rate-limited ("for development");
+  attach a custom domain if the demo needs more.
+- Bucket `intotheframe-relay` (binding RELAY, private): `photo/<code>` from phones. Taken = deleted; the Worker sweeps ones
+  older than 10 min on each upload; a lifecycle rule deletes anything left after 1 day.
+- Place ids: new ones `YYYYMMDD-xxxxxx`; the first scene is `gangnam` (uploaded by hand before the Worker existed).
 
 ## How alignment works
 
@@ -32,30 +71,17 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
   below the eye, ray onto the plane y = scene.ground. Height = box height / photo height · 2 · depth · tan(photo vfov/2).
 - All people in a photo become one card (one bounding box).
 
-## Scene files: Cloudflare R2 (separate from Previz)
+## Where things stand (2026-12-13)
 
-- Bucket `intotheframe-scenes`, public dev URL https://pub-86752644e08c4be5b4d86ca6102dd995.r2.dev (no Worker).
-  Keys: `<scene id>/lod-meta.json`, `<scene id>/<level>_<n>/…`, `<scene id>/thumb.jpg`.
-- CORS: GET/HEAD from https://alpineotter-boku.github.io and http://localhost:8096 (local test port). Another local port
-  needs a CORS change: `npx wrangler r2 bucket cors set intotheframe-scenes --file cors.json`.
-- r2.dev is rate-limited ("for development"); attach a custom domain to the bucket if the demo needs more.
-- Upload with wrangler (`npx wrangler login` once per computer), one `r2 object put <bucket>/<key> --file … --remote` per file.
+Done, checked in the browser (local): first screen, place list from the Worker, photo dialog with QR, phone page → relay →
+screen (no GPS → list → scene → alignment), PLY conversion in the browser (upload refused without the key, as it should be),
+alignment / cut-out / billboard (2026-12-10). Worker relay checked with curl (put, take, deleted after taking).
 
-## Adding a place
-
-1. Convert the PLY with Previz (local `python server.py` → upload; the browser converter writes `library/<id>/scene/`).
-2. Copy `library/<id>/scene/*` to `scenes/<name>/` and `thumb.jpg` next to it; take `view` and `view.ground` from its meta.json,
-   `ground.level` if set.
-3. Upload `scenes/<name>/` to R2 under `<name>/`.
-4. Add an entry to `scenes/index.json` with the R2 URLs.
-
-## Where things stand (2026-12-10)
-
-Done (checked in the browser with a test photo made from the scene + a sample person): place list (1 scene:
-Gangnam), upload, overlay with opacity + focal sliders, confirm, cut-out, billboard on the floor, back to the photo view.
+Not checked: PLY upload with the real admin key (owner sets ADMIN_KEY first), GPS auto-pick with a real geotagged photo
+(no place has GPS yet: set 강남's with 위치), QR from a real phone on the live site.
 
 Open:
-- Landmark scenes (광화문 Gate.ply / Square PLY exist, 2.4 GB each) not converted yet; Gangnam is the placeholder.
+- Landmark scenes (광화문 Gate.ply / Square PLY exist, 2.4 GB each) not added yet; Gangnam is the placeholder.
 - Segmentation is a selfie model at 256×256: small full-body people may get rough edges; consider a bigger model.
 - Ideas: read EXIF FocalLengthIn35mmFilm for the default 화각; per-person selection; fixed (non-turning) card option;
-  automatic alignment (feature matching) as a later experiment; sharing a memory (needs a backend).
+  automatic alignment (feature matching) as a later experiment; sharing a memory.

@@ -1,43 +1,82 @@
-// Into the Frame: pick a place, upload a photo taken there, line the 3D view up with it (by hand), and the people in
-// the photo are cut out and stood back in the scene where they were.
+// Into the Frame: a first screen, a place list (admin: add places from PLY files), and a scene where a photo taken
+// there is lined up with the 3D view (by hand); the people in it are cut out and stood back where they were.
+// Photo first: its GPS picks the nearest place (or the list, sorted by distance). Place first: the scene, then a photo.
 // The viewer is the SuperSplat viewer (PlayCanvas, MIT; vendor/pc), set up as in Previz viewer.js.
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
 import { Quat, Vec3 } from 'playcanvas';
 import { createBillboards } from './billboard.js';
 import { cutPeople } from './segment.js';
+import { createIntro } from './intro.js';
+import { pickPhoto } from './photoin.js';
+import { createPlaces, loadPlaces, distKm } from './places.js';
+import { sceneUrl, thumbUrl } from './config.js';
 
 const $ = (id) => document.getElementById(id);
-const sceneId = new URLSearchParams(location.search).get('s');
+const NEAR_KM = 3;                                 // a photo this close to a place's GPS opens it directly
 let viewer = null, cam = null, scene = null, boards = null;
 // the photo: overlay image + its 35 mm-equivalent focal length; lens on = the 3D view uses the photo's field of view
 const photo = { img: $('photo'), focal: 26, on: false, pose: null };
+let waiting = null;                                // a photo picked before its place: { blob, gps }
 
 function msg(text, ms = 0) {
   const m = $('msg'); m.textContent = text || ''; m.hidden = !text;
   clearTimeout(msg.t); if (ms) msg.t = setTimeout(() => { m.hidden = true; }, ms);
 }
 
-// ================================================================= 1. places
-async function home() {
+// ================================================================= 1. first screen
+let stopIntro = null;
+function showHome() {
   $('home').hidden = false;
-  const list = await (await fetch('scenes/index.json', { cache: 'no-cache' })).json();
-  $('scenes').innerHTML = list.map((s) => `<a class="scene" href="?s=${encodeURIComponent(s.id)}">
-    <img src="${s.thumb}" alt=""><b>${s.name}</b><span>${s.place || ''}</span></a>`).join('');
+  stopIntro = createIntro($('intro'));
+}
+$('homePlaces').addEventListener('click', () => go('places'));
+$('homePhoto').addEventListener('click', async () => {
+  const got = await pickPhoto();
+  if (!got) return;
+  waiting = got;
+  let list = [];
+  try { list = await loadPlaces(); } catch (e) { /* the list screen says so */ }
+  const near = got.gps && list.filter((p) => p.geo).map((p) => ({ p, d: distKm(got.gps, p.geo) })).sort((a, b) => a.d - b.d)[0];
+  if (near && near.d <= NEAR_KM) { go('scene', near.p); return; }
+  go('places', null, got.gps
+    ? '사진이 찍힌 곳 가까이에 기록된 장소가 없습니다. 장소를 골라 주세요 (가까운 순)'
+    : '사진에 위치 정보가 없습니다. 사진을 찍은 장소를 골라 주세요');
+});
+
+// ================================================================= 2. places
+const places = createPlaces({ onPick: (p) => go('scene', p), toast: (t) => msg(t, 4000) });
+function showPlaces(note) {
+  $('places').hidden = false;
+  $('placesNote').hidden = !note; $('placesNote').textContent = note || '';
+  places.show(waiting?.gps);
 }
 
-// ================================================================= 2. the scene
-async function open() {
-  const list = await (await fetch('scenes/index.json', { cache: 'no-cache' })).json();
-  scene = list.find((s) => s.id === sceneId);
-  if (!scene) { msg('장소를 찾을 수 없습니다'); return; }
+/** switch screens in the page (keeps a waiting photo); a second scene needs a fresh page (one viewer per page) */
+function go(view, place, note) {
+  if (view === 'scene' && viewer) { location.href = `?s=${encodeURIComponent(place.id)}`; return; }
+  stopIntro?.(); stopIntro = null;
+  $('home').hidden = true; $('places').hidden = true;
+  history.pushState(null, '', view === 'scene' ? `?s=${encodeURIComponent(place.id)}` : view === 'places' ? '?view=places' : './');
+  if (view === 'scene') open(place); else if (view === 'places') showPlaces(note); else showHome();
+}
+addEventListener('popstate', () => location.reload());
+
+// ================================================================= 3. the scene
+async function open(place) {
+  if (!place) {
+    const id = new URLSearchParams(location.search).get('s');
+    try { place = (await loadPlaces()).find((p) => p.id === id); } catch (e) { /* below */ }
+  }
+  if (!place) { msg('장소를 찾을 수 없습니다'); return; }
+  scene = place;
   document.title = `${scene.name} — Into the Frame`;
   $('name').textContent = scene.name;
   $('bar').hidden = false;
   const settings = defaultSettings();
   const v = scene.view || {};
   if (v.eye && v.target) settings.cameras = [{ initial: { position: v.eye, target: v.target, fov: 75 } }];
-  viewer = await createViewer({ container: $('viewer'), settings, contentUrl: scene.file, posterUrl: scene.thumb, noanim: true, lang: 'ko' });
+  viewer = await createViewer({ container: $('viewer'), settings, contentUrl: sceneUrl(scene), posterUrl: thumbUrl(scene), noanim: true, lang: 'ko' });
   window.__viewer = viewer;
   // as in Previz: no gaming controls / pointer lock (they end a mouse drag while WASD is held)
   const noGaming = () => { if (viewer.state.gamingControls) queueMicrotask(() => { viewer.state.gamingControls = false; }); };
@@ -51,6 +90,7 @@ async function open() {
     viewer.app.on('update', applyLens);             // after the viewer's own update: the photo's field of view
     boards = createBillboards({ app: viewer.app, getCam: () => cam });
     window.__ready = true;
+    if (waiting) { const w = waiting; waiting = null; startAlign(w.blob); }
   });
 }
 
@@ -92,7 +132,7 @@ function applyLens() {
   c.fov = 2 * Math.atan(tanHalfV()) * 180 / Math.PI;
 }
 
-/** read the file, shrink it to at most 2048 px (enough to align and cut out; never leaves the browser) */
+/** read the file (File or Blob), shrink it to at most 2048 px (enough to align and cut out; never leaves the browser) */
 async function loadPhoto(file) {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
@@ -103,16 +143,19 @@ async function loadPhoto(file) {
   await photo.img.decode();
 }
 
-$('file').addEventListener('change', async (e) => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f || !viewer) return;
-  try { await loadPhoto(f); } catch (err) { msg('사진을 열지 못했습니다', 3000); return; }
+async function startAlign(blob) {
+  try { await loadPhoto(blob); } catch (err) { msg('사진을 열지 못했습니다 (HEIC는 JPEG로 바꿔 올려 주세요)', 4000); return; }
   photo.on = true; photo.pose = null;
   photo.img.hidden = false; photo.img.style.opacity = $('opacity').value / 100;
   layoutPhoto();
   $('align').hidden = false; $('goPhoto').hidden = true;
   viewer.app.renderNextFrame = true;
   msg('3D 화면을 움직여 사진과 겹치게 맞추세요', 3500);
+}
+$('upBtn').addEventListener('click', async () => {
+  if (!viewer) return;
+  const got = await pickPhoto();
+  if (got) startAlign(got.blob);
 });
 $('opacity').addEventListener('input', (e) => { photo.img.style.opacity = e.target.value / 100; });
 $('focal').addEventListener('input', (e) => {
@@ -172,4 +215,8 @@ $('goPhoto').addEventListener('click', () => {
   try { viewer.selectAnnotation(anns.length - 1); } finally { anns.pop(); viewer.state.selectedAnnotation = null; }
 });
 
-if (sceneId) open(); else home();
+// ================================================================= start
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('s')) open(); else if (q.get('view') === 'places') showPlaces(); else showHome();
+}
