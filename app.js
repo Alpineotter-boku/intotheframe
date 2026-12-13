@@ -262,7 +262,18 @@ function setFocal(mm) {
   viewer.app.renderNextFrame = true;
 }
 $('focal').addEventListener('input', (e) => setFocal(+e.target.value));
-$('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = !!photo.pose; if (!photo.pose) $('facts').hidden = true; });
+$('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = !!photo.pose; if (!photo.pose) $('facts').hidden = true; refresh(); });
+// the photo's place by hand, when the automatic one is a little off: back to its viewpoint with the photo over the view;
+// 정합 확정 stands it again and replaces the saved one (keeps its place in the list)
+$('fixBtn').addEventListener('click', () => {
+  if (!photo.pose || !current) return;
+  $('goPhoto').click();
+  boards.show(new Set(), false);                    // its old cut-out would stand in the way while lining up
+  photo.img.hidden = false; photo.img.style.opacity = $('opacity').value / 100; layoutPhoto();
+  $('align').hidden = false; $('goPhoto').hidden = true; $('showPhoto').hidden = true; $('fixBtn').hidden = true;
+  current.score = null; current.points = null;     // fitted by hand now: no automatic accuracy
+  msg('사진과 공간이 겹치도록 화면을 움직이고(화각·투명도도 조절), "정합 확정"을 누르세요', 6000);
+});
 
 /** how exact the automatic fit is, 0–100: the agreeing points' mean miss on the photo (0 px = 100, 1 % of the photo's
  *  diagonal = 0), scaled down when fewer than 150 points agree (a few can agree by chance) */
@@ -293,6 +304,7 @@ $('confirm').addEventListener('click', async () => {
     if (!stood) return;
     const panel = await placePhoto(stood.person.feet);
     photo.img.hidden = true; $('align').hidden = true; refresh();
+    showFacts(current.date, current.score ?? null, current.points);
     keep(stood, panel);
     msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
   } catch (err) {
@@ -453,6 +465,7 @@ function refresh() {
   $('showPhoto').setAttribute('aria-pressed', String(view.whole));
   $('goPhoto').hidden = !(view.mode === 'one' && photo.pose);
   $('showPhoto').hidden = view.mode === 'none' || (view.mode === 'one' && !photo.pose);
+  $('fixBtn').hidden = $('goPhoto').hidden || !$('align').hidden;
   for (const b of document.querySelectorAll('#album .seg .btn')) b.setAttribute('aria-pressed', String(b.dataset.mode === view.mode));
   for (const li of $('albumList').children) li.classList.toggle('sel', view.mode === 'one' && li.dataset.id === view.sel);
 }
@@ -476,12 +489,12 @@ async function loadShots() {
 async function keep(stood, panel) {
   const g = current;
   try {
-    const rec = { id: g.id, place: scene.id, name: g.name, time: Date.now(), photoDate: g.date || null,
+    const rec = { id: g.id, place: scene.id, name: g.name, time: g.time ||= Date.now(), photoDate: g.date || null,
       photo: await (await fetch(photo.img.src)).blob(),
       cut: stood ? await new Promise((ok) => stood.canvas.toBlob(ok, 'image/png')) : null,
       person: stood?.person || null, panel, pose: photo.pose, score: g.score ?? null, points: g.points ?? null };
     await savePhoto(rec);
-    shots = shots.filter((r) => r.id !== rec.id).concat(rec);
+    shots = shots.filter((r) => r.id !== rec.id).concat(rec).sort((a, b) => a.time - b.time);
     renderAlbum(); refresh();
   } catch (err) { console.error(err); msg('사진을 사진 목록에 저장하지 못했습니다', 4000); }
 }
@@ -509,6 +522,7 @@ function renderAlbum() {
 async function select(r) {
   if (!$('align').hidden) { msg('지금 맞추고 있는 사진을 먼저 확정하거나 취소해 주세요', 3500); return; }
   view.mode = 'one'; view.sel = r.id;
+  current = { id: r.id, name: r.name, date: r.photoDate, time: r.time, score: r.score, points: r.points };   // for 사진 위치 수정
   photo.pose = r.pose; photo.img.src = r.url ||= URL.createObjectURL(r.photo);   // its size sets the lens
   await photo.img.decode().catch(() => {});
   showFacts(r.photoDate, r.score, r.points);
