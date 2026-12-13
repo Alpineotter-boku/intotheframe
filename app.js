@@ -21,14 +21,14 @@ function msg(text, ms = 0) {
 // ================================================================= 1. places
 async function home() {
   $('home').hidden = false;
-  const list = await (await fetch('scenes/index.json')).json();
+  const list = await (await fetch('scenes/index.json', { cache: 'no-cache' })).json();
   $('scenes').innerHTML = list.map((s) => `<a class="scene" href="?s=${encodeURIComponent(s.id)}">
     <img src="${s.thumb}" alt=""><b>${s.name}</b><span>${s.place || ''}</span></a>`).join('');
 }
 
 // ================================================================= 2. the scene
 async function open() {
-  const list = await (await fetch('scenes/index.json')).json();
+  const list = await (await fetch('scenes/index.json', { cache: 'no-cache' })).json();
   scene = list.find((s) => s.id === sceneId);
   if (!scene) { msg('장소를 찾을 수 없습니다'); return; }
   document.title = `${scene.name} — Into the Frame`;
