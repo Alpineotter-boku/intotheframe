@@ -1,61 +1,101 @@
-// First screen background: a small cloud of soft "gaussians" in 3D, turning with the pointer (parallax), and a
-// viewfinder frame that follows the pointer: inside the frame the splats are in colour and sharp, outside grey and faint.
-const N = 1400;
+// First screen: one photo in a white print frame. Beyond the frame the same place goes on, only as soft "gaussians"
+// (each coloured by the photo's own pixels there: the picture is a crop of a wider one), thinning out and loosening
+// with distance; they gather outward from the frame when the page opens and drift a little with the pointer, so the
+// frame looks like a window onto more. Nothing says what it does: people find that out with their own photo.
+const SRC = 'assets/home.jpg';
+const CROP = { cx: 0.4, cy: 0.46, w: 0.4 };       // what the frame shows: centre and width as fractions of the image
+const ASPECT = 4 / 3, BG = '#f5f5f7', COUNT = 7000, BUILD_MS = 2600;
 
 export function createIntro(canvas) {
   const g = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // a few "places": a ground disc, a tower, an arch: points in a 4 × 2 × 4 box, each with a colour
-  const pts = [];
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  for (let i = 0; i < N; i++) {
-    const k = Math.random();
-    let x, y, z, h;
-    if (k < 0.55) { const r = Math.sqrt(Math.random()) * 2.2, t = rnd(0, 7); x = Math.cos(t) * r; z = Math.sin(t) * r; y = rnd(-0.05, 0.05) - 0.8; h = rnd(30, 60); }
-    else if (k < 0.8) { x = rnd(-0.25, 0.25) + 0.9; z = rnd(-0.25, 0.25) - 0.4; y = rnd(-0.8, 1.2); h = rnd(200, 230); }
-    else { const t = rnd(0, Math.PI); x = Math.cos(t) * 0.8 - 0.8; y = Math.sin(t) * 0.9 - 0.8; z = rnd(-0.15, 0.15) + 0.6; h = rnd(5, 25); }
-    pts.push({ x, y, z, h, s: rnd(0.012, 0.04), r: rnd(0, 6.28) });
-  }
-  let W = 0, H = 0, dpr = 1, px = 0.5, py = 0.45, tx = 0.5, ty = 0.45, t0 = performance.now(), raf = 0;
-  function size() {
+  const img = new Image();
+  img.src = SRC;
+  let W = 0, H = 0, dpr = 1, raf = 0, frame = null, layer = null, blobs = [], drawn = 0, t0 = 0;
+  let px = 0.5, py = 0.5, ox = 0, oy = 0, pixels = null, PW = 0, PH = 0;
+
+  /** colour of the photo at (u, v) in 0..1 */
+  const colour = (u, v) => {
+    const i = (Math.min(PH - 1, Math.max(0, Math.floor(v * PH))) * PW + Math.min(PW - 1, Math.max(0, Math.floor(u * PW)))) * 4;
+    return [pixels[i], pixels[i + 1], pixels[i + 2]];
+  };
+
+  function layout() {
     dpr = Math.min(2, devicePixelRatio || 1);
     W = canvas.clientWidth; H = canvas.clientHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
+    const fw = Math.min(W * (W < 720 ? 0.78 : 0.4), H * 0.44 * ASPECT), fh = fw / ASPECT;
+    frame = { x: (W - fw) / 2, y: H * 0.53 - fh / 2, w: fw, h: fh };
+    if (!pixels) return;
+    // the whole image on screen, so that its crop lands exactly in the frame
+    const iw = img.naturalWidth, ih = img.naturalHeight, s = fw / (CROP.w * iw);
+    const im = { x: W / 2 - CROP.cx * iw * s, y: frame.y + fh / 2 - CROP.cy * ih * s, w: iw * s, h: ih * s };
+    // how far out the place goes on: sideways freely, up and down only as far as the title and the buttons leave room
+    const reach = fw * 0.8, up = Math.max(30, Math.min(reach, frame.y - H * 0.07 - 150)), down = Math.max(30, Math.min(reach, H * 0.86 - frame.y - fh - 40));
+    blobs = [];
+    for (let tries = 0; blobs.length < COUNT && tries < COUNT * 12; tries++) {
+      // anywhere around the frame; past the image's own edge its edge colours go on (sky up, ground down)
+      const x = frame.x - reach + Math.random() * (fw + 2 * reach), y = frame.y - up + Math.random() * (fh + up + down);
+      const u = (x - im.x) / im.w, v = (y - im.y) / im.h;
+      const dx = Math.max(frame.x - x, 0, x - frame.x - fw), dy = Math.max(frame.y - y, 0, y - frame.y - fh);
+      if (!dx && !dy) continue;                     // inside the frame: the photo itself
+      const d = Math.min(1, Math.hypot(dx / reach, dy / (y < frame.y ? up : down)));
+      if (Math.random() > (1 - d) ** 1.3) continue; // thinner farther out
+      const [r, gr, b] = colour(u, v);
+      // close to the frame: big, dense, overlapping (the picture goes on, blurred); farther: small, sparse, faint
+      blobs.push({ x, y, d, c: `${r},${gr},${b}`, a: 0.75 * (1 - d) ** 1.4 + 0.08,
+        rx: (2.5 + 12 * (1 - d) ** 2) * (0.6 + Math.random() * 0.8) * fw / 500, k: 0.35 + Math.random() * 0.6, t: Math.random() * Math.PI });
+    }
+    blobs.sort((p, q) => p.d - q.d);                // they gather from the frame outward
+    layer = new OffscreenCanvas(W * dpr, H * dpr);
+    drawn = 0; t0 = performance.now();
+    if (still) addBlobs(blobs.length);
   }
-  const move = (e) => { tx = e.clientX / W; ty = e.clientY / H; if (still) { px = tx; py = ty; requestAnimationFrame(frame); } };
-  function frame(now) {
-    px += (tx - px) * 0.08; py += (ty - py) * 0.08;
-    const yaw = (px - 0.5) * 1.2 + (still ? 0 : (now - t0) * 0.00006), pitch = 0.35 + (py - 0.5) * 0.5;
-    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const f = Math.min(W, H) * 0.9;
-    // the viewfinder: 3:2, around the pointer
-    const fw = Math.min(W, H) * 0.42, fh = fw / 1.5, fx = px * W - fw / 2, fy = py * H - fh / 2;
+  function addBlobs(upTo) {
+    const lg = layer.getContext('2d');
+    lg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (; drawn < Math.min(upTo, blobs.length); drawn++) {
+      const b = blobs[drawn];
+      lg.save();
+      lg.translate(b.x, b.y); lg.rotate(b.t); lg.scale(1, b.k);
+      const gr = lg.createRadialGradient(0, 0, 0, 0, 0, b.rx);
+      gr.addColorStop(0, `rgba(${b.c},${b.a})`); gr.addColorStop(1, `rgba(${b.c},0)`);
+      lg.fillStyle = gr; lg.beginPath(); lg.arc(0, 0, b.rx, 0, 7); lg.fill();
+      lg.restore();
+    }
+  }
+
+  function draw(now) {
+    if (!still && drawn < blobs.length) addBlobs(Math.ceil(blobs.length * Math.min(1, (now - t0) / BUILD_MS) ** 0.8));
+    // the space behind the frame drifts with the pointer (and breathes), the frame stays: a little depth
+    const tx = still ? 0 : (0.5 - px) * 22 + Math.sin(now / 2600) * 3, ty = still ? 0 : (0.5 - py) * 14 + Math.cos(now / 3100) * 2;
+    ox += (tx - ox) * 0.06; oy += (ty - oy) * 0.06;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#0d0f12'; g.fillRect(0, 0, W, H);
-    const out = [];
-    for (const p of pts) {
-      const x1 = p.x * cy - p.z * sy, z1 = p.x * sy + p.z * cy;
-      const y2 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp + 5;
-      out.push({ p, sx: W / 2 + (x1 / z2) * f, sy: H * 0.55 - (y2 / z2) * f, r: (p.s / z2) * f, z: z2 });
+    g.fillStyle = BG; g.fillRect(0, 0, W, H);
+    if (layer) g.drawImage(layer, ox, oy, W, H);
+    if (frame && img.complete && img.naturalWidth) {
+      const f = frame, m = Math.max(6, f.w * 0.028);  // the print's white border
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 40; g.shadowOffsetY = 14;
+      g.fillStyle = '#fff'; g.fillRect(f.x - m, f.y - m, f.w + 2 * m, f.h + 2 * m);
+      g.restore();
+      const iw = img.naturalWidth, cw = CROP.w * iw, ch = cw / ASPECT;
+      g.drawImage(img, CROP.cx * iw - cw / 2, CROP.cy * img.naturalHeight - ch / 2, cw, ch, f.x, f.y, f.w, f.h);
     }
-    out.sort((a, b) => b.z - a.z);
-    for (const o of out) {
-      const inside = o.sx > fx && o.sx < fx + fw && o.sy > fy && o.sy < fy + fh;
-      g.fillStyle = inside ? `hsla(${o.p.h},70%,62%,0.85)` : 'hsla(210,8%,60%,0.22)';
-      g.beginPath();
-      g.ellipse(o.sx, o.sy, o.r * (inside ? 1.6 : 2.4), o.r * (inside ? 0.9 : 1.4), o.p.r, 0, 7);
-      g.fill();
-    }
-    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5;
-    const c = 14;                                   // corner marks, like a camera viewfinder
-    for (const [ax, ay, dx, dy] of [[fx, fy, 1, 1], [fx + fw, fy, -1, 1], [fx, fy + fh, 1, -1], [fx + fw, fy + fh, -1, -1]]) {
-      g.beginPath(); g.moveTo(ax + dx * c, ay); g.lineTo(ax, ay); g.lineTo(ax, ay + dy * c); g.stroke();
-    }
-    if (!still) raf = requestAnimationFrame(frame);
+    if (!still) raf = requestAnimationFrame(draw);
   }
-  size();
-  addEventListener('resize', size);
+
+  const move = (e) => { px = e.clientX / W; py = e.clientY / H; };
+  const resize = () => { layout(); if (still) draw(performance.now()); };
+  img.decode().then(() => {
+    const c = new OffscreenCanvas(PW = 480, PH = Math.round(480 * img.naturalHeight / img.naturalWidth));
+    const cg = c.getContext('2d'); cg.drawImage(img, 0, 0, PW, PH);
+    pixels = cg.getImageData(0, 0, PW, PH).data;
+    resize();
+  }).catch(() => {});
+  layout();
+  addEventListener('resize', resize);
   addEventListener('pointermove', move);
-  raf = requestAnimationFrame(frame);
-  return () => { cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('pointermove', move); };
+  raf = requestAnimationFrame(draw);
+  return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('pointermove', move); };
 }

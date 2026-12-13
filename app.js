@@ -8,7 +8,7 @@ import { Quat, Vec3, Gizmo, TranslateGizmo, RotateGizmo, ScaleGizmo } from 'play
 import { createBillboards } from './billboard.js?v=8';
 import { askName, savePhoto, deletePhoto, photosOf } from './album.js';
 import { cutPeople, feetOf } from './segment.js?v=3';
-import { createIntro } from './intro.js';
+import { createIntro } from './intro.js?v=4';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
 import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js?v=2';

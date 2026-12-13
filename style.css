@@ -153,3 +153,18 @@ body.phone img { max-width: 100%; border-radius: 10px; }
 .lens span { min-width: 112px; font-variant-numeric: tabular-nums; }
 body.forming .lens, body.revealing .lens { visibility: hidden; }
 @media (max-width: 640px) { .lens { left: 12px; bottom: auto; top: 64px; } .lens input { width: 100px; } }
+
+/* 1. first screen, light and quiet (Apple-like): the framed photo is drawn in the canvas (intro.js) */
+.home { background: #f5f5f7; color: #1d1d1f; }
+.home-title { top: 7vh; }
+.home-title h1 { font-size: clamp(40px, 6.2vw, 84px); font-weight: 600; letter-spacing: -0.025em; }
+.home-title h1 em { font-weight: 400; letter-spacing: 0; }
+.home-title p { color: #6e6e73; font-size: clamp(16px, 1.7vw, 22px); margin-top: 12px; letter-spacing: -0.01em; }
+.home-actions { bottom: max(7vh, env(safe-area-inset-bottom)); align-items: center; }
+.home .btn.big { font-size: 17px; padding: 12px 28px; border-radius: 980px; min-width: 0; }
+.home .btn.primary { background: #0071e3; color: #fff; }
+.home .btn.primary:hover { filter: none; background: #0077ed; }
+.home .btn.ghost { color: #1d1d1f; outline-color: #d2d2d7; }
+.home #homePlaces { background: #e8e8ed; color: #1d1d1f; }
+.home .btn:focus-visible { outline-color: #0071e3; }
+@media (max-width: 640px) { .home .btn.big { flex: 0 1 auto; } }
