@@ -6,11 +6,11 @@
 const SLIDES = [                                    // crop: what the frame shows (centre, width as fractions of the image)
   { src: 'assets/places/gwanghwamun.jpg', name: '광화문광장', crop: { cx: 0.4, cy: 0.46, w: 0.4 } },
   { src: 'assets/places/ginkgo.jpg', name: '서울숲 은행나무길', crop: { cx: 0.47, cy: 0.5, w: 0.45 } },
-  { src: 'assets/places/sogang.jpg', name: '서강대학교 청년광장', crop: { cx: 0.5, cy: 0.55, w: 0.5 } },
+  { src: 'assets/places/campus.jpg', name: '대학 캠퍼스 광장', crop: { cx: 0.5, cy: 0.55, w: 0.5 } },
   { src: 'assets/places/playground.jpg', name: '놀이터', crop: { cx: 0.6, cy: 0.55, w: 0.5 } },
   { src: 'assets/places/stage.jpg', name: '서울숲 야외무대', crop: { cx: 0.5, cy: 0.55, w: 0.45 } },
   { src: 'assets/places/gangnam.jpg', name: '강남역 골목', crop: { cx: 0.52, cy: 0.55, w: 0.45 } },
-  { src: 'assets/places/fablab.jpg', name: '서강대학교 FAB LAB', crop: { cx: 0.5, cy: 0.55, w: 0.45 } },
+  { src: 'assets/places/makerspace.jpg', name: '메이커 스페이스', crop: { cx: 0.5, cy: 0.55, w: 0.45 } },
 ];
 const ASPECT = 4 / 3, BG = '#f5f5f7', COUNT = 7000, BUILD_MS = 2600, FADE_MS = 900, EVERY_MS = 6500;
 
