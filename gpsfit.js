@@ -2,7 +2,7 @@
 // size it (크기 = metres per scene unit) and click where its reference point is (기준점 찍기) until it lies on the path
 // that was walked. Saved as place.align { north, scale, anchor }.
 import { Vec3 } from 'playcanvas';
-import { call, FILES } from './config.js';
+import { call, FILES } from './config.js?v=2';
 import { gpsToScene, floorY } from './geoalign.js';
 
 const $ = (id) => document.getElementById(id);

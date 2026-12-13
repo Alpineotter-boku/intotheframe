@@ -5,3 +5,4 @@ scenes/*/
 _test/
 .wrangler/
 locator/data/
+scenes/places.json

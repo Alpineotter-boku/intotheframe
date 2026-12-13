@@ -150,3 +150,11 @@ Open:
 - Segmentation is a selfie model at 256×256: small full-body people may get rough edges; consider a bigger model.
 - Ideas: read EXIF FocalLengthIn35mmFilm for the default 화각; per-person selection; fixed (non-turning) card option;
   automatic alignment (feature matching) as a later experiment; sharing a memory.
+
+## Offline demo (no internet)
+- `오프라인_준비.bat` (with internet; again after a place changes) runs locator/offline.py: the Worker's list ->
+  scenes/places.json and every ready place's R2 files -> scenes/<id>/ (same paths; only changed files fetched). Not in git.
+- `오프라인_데모_켜기.bat`: alignment server window + `http.server 8096` (minimized) + opens http://localhost:8096/.
+- config.js: on localhost with scenes/places.json present, scenes/thumbs of those places load from scenes/, and the list
+  falls back to it when the Worker can't be reached. Still online-only: phone QR relay, admin edits, GPS 맞추기,
+  fonts (fall back to system fonts).

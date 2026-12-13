@@ -1,6 +1,6 @@
 // Getting a photo in: from this computer (file / drag and drop: USB, mail download …) or from a phone (QR -> phone.html
 // -> the Worker's relay -> here). Resolves { blob, gps: {lat, lon} | null, dir?, focal35? } or null when closed.
-import { API } from './config.js';
+import { API } from './config.js?v=2';
 import { photoInfo } from './gps.js';
 
 const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm';

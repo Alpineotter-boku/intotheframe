@@ -1,5 +1,5 @@
 // Phone side of the QR: pick a photo, read its GPS here (the shrunk copy has no EXIF), shrink it, send it to the relay.
-import { API } from './config.js';
+import { API } from './config.js?v=2';
 import { photoInfo } from './gps.js';
 
 const $ = (id) => document.getElementById(id);

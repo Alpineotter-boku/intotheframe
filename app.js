@@ -10,7 +10,7 @@ import { cutPeople, feetOf } from './segment.js?v=3';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
-import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js';
+import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js?v=2';
 import { createReveal } from './reveal.js?v=3';
 import { photoPose } from './geoalign.js';
 import { createGpsFit } from './gpsfit.js';

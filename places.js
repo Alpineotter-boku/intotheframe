@@ -1,6 +1,6 @@
 // The place list, and for the admin: add a place from a PLY (converted here in the browser, as in Previz library.js:
 // vendor/st/convert-lod.js; only the converted files are sent), set its GPS, delete it.
-import { API, call, adminKey, setAdminKey, thumbUrl } from './config.js';
+import { API, call, adminKey, setAdminKey, thumbUrl } from './config.js?v=2';
 import { readGps, parseLatLon } from './gps.js';
 
 const $ = (id) => document.getElementById(id);
