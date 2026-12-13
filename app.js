@@ -5,7 +5,7 @@
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
 import { Quat, Vec3 } from 'playcanvas';
-import { createBillboards } from './billboard.js?v=3';
+import { createBillboards } from './billboard.js?v=4';
 import { cutPeople, feetOf } from './segment.js?v=2';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
