@@ -66,6 +66,10 @@ em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 40
 .align p { margin: 0; width: 100%; text-align: center; }
 .align .hint { color: #999; font-size: 12px; margin-left: 6px; }
 .align label { display: flex; align-items: center; gap: 6px; }
+.facts { position: fixed; z-index: 10; top: 12px; right: 12px; text-align: right; max-width: calc(100% - 24px); background: rgba(0,0,0,.7); color: #fff;
+  border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.5; }
+@media (max-width: 1000px) { .facts { top: 120px; } }
+.facts small { display: block; color: #bbb; font-size: 12px; }
 .msg { position: fixed; z-index: 20; top: 64px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.85);
   padding: 8px 14px; border-radius: 8px; font-size: 14px; max-width: calc(100% - 32px); text-align: center; }
 

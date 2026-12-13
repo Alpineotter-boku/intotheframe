@@ -126,7 +126,7 @@ export function createPlaces({ onPick, toast }) {
    *  invalidates an earlier GPS fit */
   async function saveGps(id, g) {
     if (g.track) await put(`places/${id}/files/track.json`, new Blob([JSON.stringify(g.track)], { type: 'application/json' }), () => {});
-    await call('PATCH', `places/${id}`, { geo: { lat: g.lat, lon: g.lon }, track: !!g.track, align: null });
+    await call('PATCH', `places/${id}`, { geo: { lat: g.lat, lon: g.lon }, track: !!g.track, align: null, ...(g.date ? { shot: g.date } : {}) });
   }
 
   function convert(file, onProgress) {

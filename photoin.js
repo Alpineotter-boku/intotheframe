@@ -53,9 +53,9 @@ function pickOnce() {
         const r = await fetch(`${API}/relay/${code}`, { cache: 'no-store' });
         if (r.status === 200) {
           const lat = parseFloat(r.headers.get('X-Lat')), lon = parseFloat(r.headers.get('X-Lon'));
-          const dir = parseFloat(r.headers.get('X-Dir')), focal35 = parseFloat(r.headers.get('X-Focal'));
+          const dir = parseFloat(r.headers.get('X-Dir')), focal35 = parseFloat(r.headers.get('X-Focal')), date = r.headers.get('X-Date') || undefined;
           finish({ blob: await r.blob(), gps: Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null,
-            dir: Number.isFinite(dir) ? dir : undefined, focal35: focal35 > 0 ? focal35 : undefined });
+            dir: Number.isFinite(dir) ? dir : undefined, focal35: focal35 > 0 ? focal35 : undefined, date });
           return;
         }
       } catch (e) { /* offline for a moment: try again */ }
@@ -70,6 +70,7 @@ function confirmPhoto(got) {
   const dlg = $('photoOk'), url = URL.createObjectURL(got.blob);
   $('okImg').src = url;
   $('okInfo').textContent = [
+    got.date ? `${got.date.replace(/-/g, '.')} 촬영` : '촬영 날짜 없음',
     got.gps ? '촬영 위치 있음' : '촬영 위치 없음',
     got.focal35 > 0 ? `화각 ${Math.round(got.focal35)}mm` : '화각 정보 없음',
     Number.isFinite(got.dir) ? '방향 있음' : null,

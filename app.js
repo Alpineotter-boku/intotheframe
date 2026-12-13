@@ -163,6 +163,7 @@ async function loadPhoto(file) {
 
 /** got: { blob, gps, dir, focal35 } from the photo dialog */
 async function startAlign(got) {
+  showFacts(got.date, null);
   try { await loadPhoto(got.blob); } catch (err) { msg('사진을 열지 못했습니다 (HEIC는 JPEG로 바꿔 올려 주세요)', 4000); return; }
   photo.on = true; photo.pose = null;
   photo.img.hidden = false; photo.img.style.opacity = $('opacity').value / 100;
@@ -193,6 +194,7 @@ async function autoLocate(got) {
     const { eye, fwd } = pose;
     flyTo({ eye, target: [eye[0] + fwd[0] * 5, eye[1] + fwd[1] * 5, eye[2] + fwd[2] * 5] });
     setFocal(Math.round(pose.focal35));
+    showFacts(got.date, matchScore(pose), pose.inliers);
     msg(`위치를 찾았습니다 (맞는 점 ${pose.inliers}개). 사진과 겹쳐 보고, 필요하면 조금 움직여 맞춘 뒤 확정하세요`, 6000);
     return true;
   } catch (err) {
@@ -212,7 +214,26 @@ function setFocal(mm) {
   viewer.app.renderNextFrame = true;
 }
 $('focal').addEventListener('input', (e) => setFocal(+e.target.value));
-$('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = !!photo.pose; });
+$('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = !!photo.pose; if (!photo.pose) $('facts').hidden = true; });
+
+/** how exact the automatic fit is, 0–100: the agreeing points' mean miss on the photo (0 px = 100, 1 % of the photo's
+ *  diagonal = 0), scaled down when fewer than 150 points agree (a few can agree by chance) */
+function matchScore(pose) {
+  const diag = Math.hypot(photo.img.naturalWidth, photo.img.naturalHeight);
+  return Math.round(100 * Math.max(0, 1 - pose.err_px / (0.01 * diag)) * Math.min(1, pose.inliers / 150));
+}
+/** "then and now": the photo's day, the capture's day and, after an automatic fit, how sure it is */
+function showFacts(photoDay, score, points) {
+  const fmt = (d) => d.replace(/-/g, '.');
+  const gap = photoDay && scene.shot ? Math.round(Math.abs(Date.parse(photoDay) - Date.parse(scene.shot)) / 864e5) : null;
+  const gapText = gap === null ? '' : gap === 0 ? ' (같은 날)' : gap < 60 ? ` (${gap}일 차이)` : gap < 730 ? ` (약 ${Math.round(gap / 30)}개월 차이)` : ` (약 ${Math.round(gap / 365)}년 차이)`;
+  $('facts').innerHTML = [
+    `사진 ${photoDay ? fmt(photoDay) : '날짜 모름'} · 공간 ${scene.shot ? fmt(scene.shot) : '날짜 모름'}${gapText}`,
+    score !== null ? `위치 정합 정확도 ${score}% <small>맞는 점 ${points}개</small>` : '',
+    '<small>빛·날씨·물건은 그때와 다를 수 있지만, 위치는 사진에 맞췄습니다</small>',
+  ].filter(Boolean).join('<br>');
+  $('facts').hidden = false;
+}
 window.addEventListener('resize', layoutPhoto);
 
 // ================================================================= confirm: cut out, find the floor, stand them up

@@ -125,13 +125,13 @@ export function parseLatLon(text) {
 }
 
 
-/** a photo's GPS, compass direction and 35 mm focal length, as far as it has them -> { gps: {lat, lon} | null, dir?, focal35? } */
+/** a photo's GPS, compass direction, 35 mm focal length and date, as far as it has them -> { gps: {lat, lon} | null, dir?, focal35?, date? } */
 export async function photoInfo(file) {
   try {
     const g = await readGps(file);
-    return { gps: { lat: g.lat, lon: g.lon }, dir: g.dir, focal35: g.focal35 };
+    return { gps: { lat: g.lat, lon: g.lon }, dir: g.dir, focal35: g.focal35, date: g.date };
   } catch (e) {
     const x = await exif(file).catch(() => null);
-    return { gps: null, focal35: x?.focal35 };
+    return { gps: null, focal35: x?.focal35, date: x?.date || e.date };
   }
 }

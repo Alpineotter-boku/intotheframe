@@ -11,7 +11,7 @@
 // POST   /places                      (admin) { name, place, info (converter), geo } -> new entry, status uploading
 // PUT    /places/<id>/files/<path>    (admin) one converted file, or thumb.jpg
 // POST   /places/<id>/complete        (admin) status ready
-// PATCH  /places/<id>                 (admin) { name, place, geo, view, ground, align, track }
+// PATCH  /places/<id>                 (admin) { name, place, geo, shot (capture day YYYY-MM-DD), view, ground, align, track }
 // DELETE /places/<id>                 (admin) the entry and its files
 // GET    /admin                       (admin) 200 if the key is right
 // PUT    /relay/<code>?lat&lon&dir&focal        a phone sends a photo (image/*, ≤ 20 MB) for the screen showing that code's QR
@@ -25,7 +25,7 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Expose-Headers': 'X-Lat, X-Lon, X-Dir, X-Focal',
+  'Access-Control-Expose-Headers': 'X-Lat, X-Lon, X-Dir, X-Focal, X-Date',
   'Access-Control-Max-Age': '86400',
 };
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -33,6 +33,7 @@ const fail = (msg, status) => json({ error: msg }, status);
 const text = (v, n) => String(v ?? '').trim().slice(0, n);
 const nowKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const dayOf = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);   // 'YYYY-MM-DD'
 const vec3 = (v) => (Array.isArray(v) && v.length === 3 && v.every((x) => num(x) !== null) ? v : null);
 function geoOf(g) {
   const lat = num(g?.lat), lon = num(g?.lon);
@@ -90,7 +91,7 @@ async function places(req, env, p) {
     const entry = {
       id: newId(), name, place: text(body.place, 80), splats: num(info.splats) || 0,
       view: vec3(info.view?.eye) && vec3(info.view?.target) ? { eye: info.view.eye, target: info.view.target } : null,
-      ground: num(info.view?.ground), level: null, geo: geoOf(body.geo), status: 'uploading', created: nowKst(),
+      ground: num(info.view?.ground), level: null, geo: geoOf(body.geo), shot: dayOf(body.shot), status: 'uploading', created: nowKst(),
     };
     await writePlaces(env, [...list, entry]);
     return json(entry);
@@ -119,6 +120,7 @@ async function places(req, env, p) {
     if ('place' in body) e.place = text(body.place, 80);
     if ('geo' in body) e.geo = geoOf(body.geo);
     if ('ground' in body) e.ground = num(body.ground);
+    if ('shot' in body) e.shot = dayOf(body.shot);
     if ('track' in body) e.track = !!body.track;
     if ('align' in body) e.align = alignOf(body.align);
     if ('view' in body && vec3(body.view?.eye) && vec3(body.view?.target)) e.view = { eye: body.view.eye, target: body.view.target };
@@ -147,6 +149,7 @@ async function relay(req, env, code) {
     const dir = parseFloat(u.searchParams.get('dir')), focal = parseFloat(u.searchParams.get('focal'));
     if (Number.isFinite(dir)) meta.dir = String(dir);
     if (focal > 0 && focal < 2000) meta.focal = String(focal);
+    if (dayOf(u.searchParams.get('date'))) meta.date = u.searchParams.get('date');
     await env.RELAY.put(key, req.body, { httpMetadata: { contentType: type }, customMetadata: meta });
     // sweep photos nobody took
     const old = (await listAll(env.RELAY, 'photo/')).filter((o) => Date.now() - o.uploaded.getTime() > RELAY_TTL).map((o) => o.key);
@@ -162,6 +165,7 @@ async function relay(req, env, code) {
     if (cm.lat) { h.set('X-Lat', cm.lat); h.set('X-Lon', cm.lon); }
     if (cm.dir) h.set('X-Dir', cm.dir);
     if (cm.focal) h.set('X-Focal', cm.focal);
+    if (cm.date) h.set('X-Date', cm.date);
     const buf = await o.arrayBuffer();
     await env.RELAY.delete(key);                    // taken: gone from the server
     return new Response(buf, { headers: h });

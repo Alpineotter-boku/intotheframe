@@ -95,6 +95,10 @@ The page asks /health; without it everything falls back to GPS / by hand.
    (4:3, aspect manual) and picks every matched pixel -> 3D point. /pnp: OpenCV SQPnP + RANSAC + LM; focal from EXIF
    focal35, else tries 14–85 mm and keeps the most inliers. Then flyTo + 화각; the person confirms or fine-tunes.
    ~5 s per photo.
+   Then-and-now panel (#facts, top right): photo day (EXIF DateTimeOriginal; from phones via relay ?date= / X-Date),
+   place day (`shot` in places.json, set from the capture video's date by "원본 영상 GPS"), the gap, and
+   "위치 정합 정확도 N%" = (1 − mean miss / 1 % of the photo diagonal) × min(1, inliers / 150). IMG_9927: 3.4 px, 235 pts -> 86%.
+   (Agreeing-point share was tried first: 54% for a near-perfect fit, because wrong candidate views add points.)
 Gotchas (found the hard way): the camera pose must be forced in 'update' AND 'prerender' (splats to draw are chosen
 in update; the photo lens there narrows the view); captureFrame puts the viewer's camera back, so view axes are
 computed from the pose, not read from the entity; the picker keeps its own aspect, so picks use the view's projection;

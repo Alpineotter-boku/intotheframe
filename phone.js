@@ -27,6 +27,7 @@ $('file').addEventListener('change', async (e) => {
     if (gps) { q.set('lat', gps.lat); q.set('lon', gps.lon); }
     if (Number.isFinite(info.dir)) q.set('dir', info.dir);
     if (info.focal35) q.set('focal', info.focal35);
+    if (info.date) q.set('date', info.date);
     const r = await fetch(`${API}/relay/${code}?${q}`, { method: 'PUT', headers: { 'Content-Type': blob.type || 'image/jpeg' }, body: blob });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
     say(gps ? '보냈습니다. 화면을 봐 주세요.' : '보냈습니다. 사진에 위치 정보가 없어 화면에서 장소를 골라야 합니다.');
