@@ -43,6 +43,8 @@ Chrome (message asks for JPEG).
 | intro.js | first screen canvas |
 | geoalign.js | GPS <-> scene (Previz conventions: north heading, metres per unit, anchor), photoPose; asserts at load |
 | gpsfit.js | GPS 맞추기 panel (admin) |
+| autoalign.js | 자동 위치 정합 (browser side): reference views, locate (see below) |
+| locator/server.py | 자동 위치 정합 server, runs on the demo laptop's GPU (see below); data in locator/data/, **gitignored** |
 | gps.js | readGps / parseLatLon, copied from Previz geo.js (Insta360, phone video, EXIF) |
 | billboard.js | cut-out cards in PlayCanvas (from Previz people3d.js): alpha test, writes depth, turns to the camera about the vertical |
 | segment.js | people segmentation in the browser: MediaPipe tasks-vision 0.10.14 selfie_multiclass_256x256 (CDN, CPU) |
@@ -77,6 +79,26 @@ Chrome (message asks for JPEG).
    page sends them as ?lat&lon&dir&focal. If the place has align, geoalign.js photoPose puts the camera at the photo's
    GPS, 1.5 m above the floor, looking along dir (or the start view's direction without dir); 화각 = focal35. Then the
    usual manual fine-tuning. Expect metres of GPS error in a city.
+
+## 자동 위치 정합 (photo -> camera pose, no hand work)
+
+Runs only where the local server is running (the demo laptop, RTX 5080): conda env `itf` (Python 3.11, torch cu128,
+LightGlue, OpenCV, FastAPI). Start: `C:\Users\iwant\anaconda3\envs\itf\python.exe locator/server.py` -> http://localhost:8765.
+The page asks /health; without it everything falls back to GPS / by hand.
+
+1. 자동 정합 준비 (admin button in the scene, once per place, ~3 min, keep the window in view): autoalign.js buildViews puts
+   the camera on a grid over the splat box at standing height, 8 directions, 70° hfov, 640x480; skips views into walls /
+   nothing (5 picks); sends JPEG + pose (eye, right, up, fwd) to the server, which indexes them (DINOv2 ViT-S/14 global
+   descriptors). FutureLab: 300 views.
+2. Photo: after "이 사진이 맞나요?" -> /locate: top 5 views by DINOv2, SuperPoint + LightGlue matches, MAGSAC fundamental
+   filter, best 3 views back with pixel pairs. The page renders each view's pose with that view's own projection
+   (4:3, aspect manual) and picks every matched pixel -> 3D point. /pnp: OpenCV SQPnP + RANSAC + LM; focal from EXIF
+   focal35, else tries 14–85 mm and keeps the most inliers. Then flyTo + 화각; the person confirms or fine-tunes.
+   ~5 s per photo.
+Gotchas (found the hard way): the camera pose must be forced in 'update' AND 'prerender' (splats to draw are chosen
+in update; the photo lens there narrows the view); captureFrame puts the viewer's camera back, so view axes are
+computed from the pose, not read from the entity; the picker keeps its own aspect, so picks use the view's projection;
+modules are cached per ?v=, use a fresh number.
 
 ## How alignment works
 

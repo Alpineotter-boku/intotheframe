@@ -13,6 +13,7 @@ import { createPlaces, loadPlaces, distKm } from './places.js';
 import { sceneUrl, thumbUrl, adminKey } from './config.js';
 import { photoPose } from './geoalign.js';
 import { createGpsFit } from './gpsfit.js';
+import { serverInfo, buildViews, locate } from './autoalign.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const NEAR_KM = 3;                                 // a photo this close to a place's GPS opens it directly
@@ -96,6 +97,17 @@ async function open(place) {
       const fit = createGpsFit({ viewer, place: scene, toast: (t) => msg(t, 5000) });
       $('fitBtn').hidden = false; $('fitBtn').onclick = () => fit.open();
     }
+    if (adminKey()) serverInfo().then((s) => {
+      if (!s) return;
+      $('viewsBtn').hidden = false;
+      $('viewsBtn').onclick = async () => {
+        if (!confirm('이 장소의 기준 장면을 새로 만듭니다 (몇 분 걸리고, 그동안 화면이 움직입니다). 진행할까요?')) return;
+        $('viewsBtn').disabled = true;
+        try { const n = await buildViews(viewer, scene, (t) => msg(t)); msg(`자동 정합 준비 완료: 기준 장면 ${n}장`, 4000); }
+        catch (err) { console.error(err); msg(`자동 정합 준비 실패: ${err.message}`, 5000); }
+        finally { $('viewsBtn').disabled = false; }
+      };
+    });
     if (waiting) { const w = waiting; waiting = null; startAlign(w); }
   });
 }
@@ -158,6 +170,9 @@ async function startAlign(got) {
   $('align').hidden = false; $('goPhoto').hidden = true;
   if (got.focal35 > 0) setFocal(Math.round(got.focal35));
   viewer.app.renderNextFrame = true;
+  // the local GPU server first (finds the photo's camera from the picture itself); GPS / by hand if it can't
+  const server = await serverInfo();
+  if (server?.places.includes(scene.id) && await autoLocate(got)) return;
   // GPS first: a place fitted to GPS puts the camera where the photo was taken; then it is fine-tuned by hand
   const pose = photoPose(scene, got.gps, got.dir);
   if (pose) {
@@ -168,6 +183,23 @@ async function startAlign(got) {
   } else if (got.gps && scene.geo && !scene.align) msg('이 장소는 아직 GPS 맞춤 전이라 위치를 자동으로 잡지 못했습니다. 손으로 맞춰 주세요', 5000);
   else if (!got.gps) msg('사진에 위치 정보가 없습니다. 3D 화면을 움직여 사진과 겹치게 맞추세요', 4000);
   else msg('3D 화면을 움직여 사진과 겹치게 맞추세요', 3500);
+}
+async function autoLocate(got) {
+  // the photo's lens must be off meanwhile: the picker's depth would be drawn with one field of view and read with another
+  photo.img.hidden = true; photo.on = false; $('confirm').disabled = true;
+  try {
+    const blob = await (await fetch(photo.img.src)).blob();
+    const pose = await locate(viewer, scene, blob, got.focal35, (t) => msg(t));
+    const { eye, fwd } = pose;
+    flyTo({ eye, target: [eye[0] + fwd[0] * 5, eye[1] + fwd[1] * 5, eye[2] + fwd[2] * 5] });
+    setFocal(Math.round(pose.focal35));
+    msg(`위치를 찾았습니다 (맞는 점 ${pose.inliers}개). 사진과 겹쳐 보고, 필요하면 조금 움직여 맞춘 뒤 확정하세요`, 6000);
+    return true;
+  } catch (err) {
+    console.error(err);
+    msg(`자동 정합을 하지 못했습니다: ${err.message}. 손으로 맞춰 주세요`, 6000);
+    return false;
+  } finally { photo.on = true; photo.img.hidden = false; $('confirm').disabled = false; layoutPhoto(); }
 }
 $('upBtn').addEventListener('click', async () => {
   if (!viewer) return;

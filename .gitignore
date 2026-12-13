@@ -4,3 +4,4 @@ scenes/*/
 .claude/
 _test/
 .wrangler/
+locator/data/

@@ -12,7 +12,7 @@ function newCode() {
 }
 
 
-export function pickPhoto() {
+function pickOnce() {
   const dlg = $('photoIn');
   const code = newCode();
   const phoneUrl = new URL(`phone.html?r=${code}`, location.href).href;
@@ -63,4 +63,31 @@ export function pickPhoto() {
     };
     poll = setTimeout(ask, 1500);
   });
+}
+
+/** a small preview and "is this the photo?"; resolves true (go) / false (pick another) */
+function confirmPhoto(got) {
+  const dlg = $('photoOk'), url = URL.createObjectURL(got.blob);
+  $('okImg').src = url;
+  $('okInfo').textContent = [
+    got.gps ? '촬영 위치 있음' : '촬영 위치 없음',
+    got.focal35 > 0 ? `화각 ${Math.round(got.focal35)}mm` : '화각 정보 없음',
+    Number.isFinite(got.dir) ? '방향 있음' : null,
+  ].filter(Boolean).join(' · ');
+  dlg.showModal();
+  return new Promise((resolve) => {
+    const end = (v) => { dlg.onclose = null; dlg.close(); URL.revokeObjectURL(url); resolve(v); };
+    $('okGo').onclick = () => end(true);
+    $('okAgain').onclick = () => end(false);
+    dlg.onclose = () => end(false);
+  });
+}
+
+/** pick a photo, then confirm it; "다른 사진" opens the picker again. Resolves the photo or null */
+export async function pickPhoto() {
+  for (;;) {
+    const got = await pickOnce();
+    if (!got) return null;
+    if (await confirmPhoto(got)) return got;
+  }
 }
