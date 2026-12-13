@@ -82,6 +82,8 @@ Chrome (message asks for JPEG).
    usual manual fine-tuning. Expect metres of GPS error in a city.
 
 ## 자동 위치 정합 (photo -> camera pose, no hand work)
+Start the server: double-click `정합서버_켜기.bat` (conda env itf, keeps a window open; closing it stops the server; says so if
+port 8765 is already taken by a running one).
 
 Runs only where the local server is running (the demo laptop, RTX 5080): conda env `itf` (Python 3.11, torch cu128,
 LightGlue, OpenCV, FastAPI). Start: `C:\Users\iwant\anaconda3\envs\itf\python.exe locator/server.py` -> http://localhost:8765.
