@@ -164,6 +164,8 @@ Open:
   so a name goes with its last photo).
 - Each placed photo is kept in this browser's IndexedDB `itf-album` (not sent anywhere; per origin, so localhost and
   Pages keep separate albums): photo, cut-out PNG, person card + photo panel placement, pose, score.
+- 화각 (#lens, bottom left, always in the scene): the view's 35 mm-equivalent focal length + horizontal angle, 14–200 mm;
+  the lens is on from the start, beginning at the viewer's own fov (photo.focal; the photo's lens when there is one).
 - Scene: "사진 목록 N" opens #album (oldest first): 장소만 / 사진 하나 / 모두 함께 (view.mode), 사진 보기 = whole photos
   (view.whole); clicking a photo shows it alone from where it was taken; 사진 삭제 (confirm) removes it for good.
 - 사진 위치 수정 (#fixBtn → #adjust): moves / turns / sizes the photo (its card and panel, one group in billboard.js at

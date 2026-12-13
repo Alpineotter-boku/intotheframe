@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap">
 <link rel="stylesheet" href="vendor/pc/viewer.css">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <script type="importmap">
 { "imports": { "playcanvas": "./vendor/pc/playcanvas.min.mjs", "playcanvas/": "./vendor/pc/playcanvas/" } }
 </script>
@@ -59,6 +59,7 @@
   <button class="btn ghost" id="viewsBtn" hidden>자동 정합 준비</button>
 </header>
 <div id="facts" class="facts" hidden></div>
+<label id="lens" class="lens" hidden title="지금 보는 화면의 화각 (35mm 환산 초점거리). 아이폰 0.5× ≈ 13mm, 1× ≈ 24–26mm, 2× ≈ 48mm, 3× ≈ 77mm, 5× ≈ 120mm">화각 <input id="lensRange" type="range" min="14" max="200" value="26" aria-label="화각 (mm)"> <span id="lensText"></span></label>
 <!-- 이 장소에 올라온 사진들 (이 컴퓨터에만 저장) -->
 <section id="album" class="album" hidden aria-label="이 장소의 사진 목록">
   <div class="seg" role="group" aria-label="보기">
@@ -101,7 +102,7 @@
 <div id="align" class="align" hidden>
   <p>화면을 움직여 사진과 겹치도록 맞추세요 <span class="hint">PC: 드래그·휠·WASD / 터치: 손가락</span></p>
   <label>사진 투명도 <input id="opacity" type="range" min="0" max="100" value="50"></label>
-  <label>화각 <input id="focal" type="range" min="14" max="120" value="26"> <span id="focalText">26mm</span></label>
+  <label>화각 <input id="focal" type="range" min="14" max="200" value="26"> <span id="focalText">26mm</span></label>
   <button class="btn primary" id="confirm">정합 확정 · 인물 세우기</button>
   <button class="btn" id="cancel">취소</button>
 </div>
@@ -171,6 +172,6 @@
 
 <div id="msg" class="msg" hidden></div>
 
-<script type="module" src="app.js?v=35"></script>
+<script type="module" src="app.js?v=37"></script>
 </body>
 </html>

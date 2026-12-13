@@ -20,7 +20,8 @@ import { serverInfo, buildViews, locate } from './autoalign.js?v=11';
 const $ = (id) => document.getElementById(id);
 const NEAR_KM = 3;                                 // a photo this close to a place's GPS opens it directly
 let viewer = null, cam = null, scene = null, boards = null;
-// the photo: overlay image + its 35 mm-equivalent focal length; lens on = the 3D view uses the photo's field of view
+// the photo: overlay image + its 35 mm-equivalent focal length; lens on = the 3D view's field of view comes from that
+// focal length (on from the start: the 화각 control shows and sets it; off only while the picker reads depth)
 const photo = { img: $('photo'), focal: 26, on: false, pose: null };
 let waiting = null;                                // a photo picked before its place: { blob, gps, dir, focal35 }
 // the place's photos (album.js records, oldest first), the one being placed now, and what is shown of them
@@ -104,6 +105,12 @@ async function open(place) {
   viewer.events.on('loaded:changed', (loaded) => {
     if (!loaded) return;
     cam = viewer.app.root.findByName('camera');
+    { // the lens starts as the viewer's own field of view, so the first look is unchanged
+      const c = cam.camera, cv = viewer.app.graphicsDevice.canvas.getBoundingClientRect();
+      const t = Math.tan(c.fov * Math.PI / 360) * (c.horizontalFov ? cv.height / cv.width : 1);
+      setFocal(Math.round(21.635 * (cv.height / Math.hypot(cv.width, cv.height)) / t));
+      photo.on = true; $('lens').hidden = false;
+    }
     viewer.app.on('update', applyLens);             // after the viewer's own update: the photo's field of view
     boards = createBillboards({ app: viewer.app });
     loadShots();
@@ -144,7 +151,7 @@ function findSplat() {
 /** where the photo sits on screen: fitted inside the canvas, centred (so the lens axis stays at the centre) */
 function photoRect() {
   const c = viewer.app.graphicsDevice.canvas.getBoundingClientRect();
-  const a = photo.img.naturalWidth / photo.img.naturalHeight;
+  const a = photo.img.naturalWidth ? photo.img.naturalWidth / photo.img.naturalHeight : c.width / c.height;   // no photo: the screen
   const w = Math.min(c.width, c.height * a), h = w / a;
   return { x: c.left + (c.width - w) / 2, y: c.top + (c.height - h) / 2, w, h, cw: c.width, ch: c.height, cl: c.left, ct: c.top };
 }
@@ -165,7 +172,15 @@ function applyLens() {
   const c = cam.camera;
   c.horizontalFov = false;
   c.fov = 2 * Math.atan(tanHalfV()) * 180 / Math.PI;
+  lensText();
 }
+/** the 화각 control: 35 mm-equivalent focal length and the view's horizontal angle */
+function lensText() {
+  const r = photoRect(), h = 2 * Math.atan(tanHalfV() * r.cw / r.ch) * 180 / Math.PI;
+  const t = `${Math.round(photo.focal)}mm · 수평 ${Math.round(h)}°`;
+  if ($('lensText').textContent !== t) $('lensText').textContent = t;
+}
+$('lensRange').addEventListener('input', (e) => setFocal(+e.target.value));
 
 /** admin: what the camera sees now (16:9, the photo and cut-outs included) -> the place's thumbnail */
 async function saveThumb() {
@@ -259,11 +274,12 @@ $('upBtn').addEventListener('click', async () => {
 });
 $('opacity').addEventListener('input', (e) => { photo.img.style.opacity = e.target.value / 100; });
 function setFocal(mm) {
-  photo.focal = Math.min(120, Math.max(14, mm)); $('focal').value = photo.focal; $('focalText').textContent = `${photo.focal}mm`;
+  photo.focal = Math.min(200, Math.max(14, mm)); $('focal').value = photo.focal; $('focalText').textContent = `${photo.focal}mm`;
+  $('lensRange').value = photo.focal;
   viewer.app.renderNextFrame = true;
 }
 $('focal').addEventListener('input', (e) => setFocal(+e.target.value));
-$('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = !!photo.pose; if (!photo.pose) $('facts').hidden = true; refresh(); });
+$('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = true; if (!photo.pose) $('facts').hidden = true; refresh(); });
 // ================================================================= 사진 위치 수정: move / turn / size the photo as one
 // The engine's gizmos (coloured arrows, rings, boxes) and number boxes edit the same thing: billboard.js adjust().
 let gz = null, fixing = null;                       // fixing: { key, saved }
@@ -599,7 +615,7 @@ async function drop(r) {
   boards.remove(r.id);
   shots = shots.filter((s) => s.id !== r.id);
   if (r.url) URL.revokeObjectURL(r.url);
-  if (view.sel === r.id) { view.sel = null; view.mode = 'none'; photo.pose = null; photo.on = false; $('facts').hidden = true; }
+  if (view.sel === r.id) { view.sel = null; view.mode = 'none'; photo.pose = null; $('facts').hidden = true; }
   renderAlbum();
   msg('사진을 지웠습니다', 2500);
 }
