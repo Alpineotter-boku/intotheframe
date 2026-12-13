@@ -107,3 +107,29 @@ body.phone img { max-width: 100%; border-radius: 10px; }
 .photo-ok { max-width: 420px; text-align: center; }
 .photo-ok img { display: block; max-width: 100%; max-height: 50vh; margin: 12px auto; border-radius: 8px; object-fit: contain; }
 .photo-ok .row { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+
+/* who: the name before a photo; a switch opens the names used before */
+.dlg label.switch { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; color: #ccd; }
+.switch input { appearance: none; width: 36px; height: 20px; border-radius: 10px; background: #444; position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #eee; transition: transform .15s; }
+.switch input:checked { background: #1f5f91; }
+.switch input:checked::after { transform: translateX(16px); }
+.switch input:focus-visible { outline: 2px solid #6fb2e6; outline-offset: 2px; }
+.names { display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow: auto; }
+
+/* album: the place's photos, oldest first */
+.album { position: fixed; z-index: 10; left: 12px; top: 70px; width: 280px; max-height: calc(100% - 170px); overflow: auto;
+  background: rgba(20,20,20,.88); border-radius: 12px; padding: 10px; box-sizing: border-box; backdrop-filter: blur(6px); }
+.album .seg { display: flex; gap: 4px; margin-bottom: 8px; }
+.album .seg .btn { flex: 1; }
+.album .seg .btn[aria-pressed="true"] { background: #fff; color: #111; }
+.album ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.album li { display: flex; gap: 4px; }
+.album .pick { flex: 1; justify-content: flex-start; gap: 8px; text-align: left; background: transparent; padding: 6px; }
+.album .pick img { width: 48px; height: 36px; object-fit: cover; border-radius: 4px; flex: none; }
+.album .pick span { display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; }
+.album .pick small { color: #99a; font-size: 11px; }
+.album li.sel .pick { background: #1f5f91; }
+.album .del { background: transparent; color: #c99; font-size: 12px; padding: 4px 8px; }
+.album > p { margin: 8px 0 0; }
+@media (max-width: 640px) { .album { top: auto; bottom: 12px; width: calc(100% - 24px); max-height: 40vh; } }

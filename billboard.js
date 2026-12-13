@@ -4,7 +4,8 @@
 // its back shows a dark grey silhouette with a light outline.
 // The whole photo can stand there too (setPhoto): a panel across the photo's view at the person's distance, so from
 // where it was taken it covers the place exactly, and from elsewhere it is a picture standing in the space.
-import { Entity, StandardMaterial, Texture, Color, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT } from 'playcanvas';
+// Everything belongs to one photo (key); show() picks which photos are seen, as people or as whole photos.
+import { Entity, StandardMaterial, Texture, Color, Quat, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT } from 'playcanvas';
 
 const FILL = '#3a3a3a', LINE = '#f2f2f2';
 
@@ -28,8 +29,9 @@ function silhouette(canvas) {
 export function createBillboards({ app }) {
   const items = [];
 
-  /** canvas: the cut-out (transparent background); feet [x,y,z]; h, w: size in scene units; face: [x,y,z] it looks at */
-  function add({ canvas, feet, h, w, face }) {
+  /** key: the photo; canvas: the cut-out (transparent background); feet [x,y,z]; h, w: size in scene units;
+   *  face: [x,y,z] it looks at */
+  function add({ key, canvas, feet, h, w, face }) {
     const texOf = (c) => {
       const t = new Texture(app.graphicsDevice, { name: 'cutout', width: c.width, height: c.height, format: PIXELFORMAT_SRGBA8, mipmaps: true });
       t.setSource(c);
@@ -60,17 +62,17 @@ export function createBillboards({ app }) {
     ent.setPosition(feet[0], feet[1], feet[2]);
     ent.setEulerAngles(0, Math.atan2(face[0] - feet[0], face[2] - feet[2]) * 180 / Math.PI, 0);
     app.root.addChild(ent);
-    items.push({ ent, mats: [mat, back], texs: [tex, backTex], feet });
+    items.push({ key, ent, mats: [mat, back], texs: [tex, backTex], feet });
     app.renderNextFrame = true;
   }
 
-  let panel = null;
-  /** image: the photo (<img>); eye [x,y,z] and rot (Quat) of the photo's camera; at: distance along its view;
-   *  tanV: tan(half its vertical fov); aspect: width / height. Hidden until showPhoto(true). */
-  function setPhoto({ image, eye, rot, at, tanV, aspect }) {
-    clearPhoto();
+  const panels = new Map();                           // key -> the whole photo as a panel
+  /** image: the photo (<img>, canvas or ImageBitmap); eye [x,y,z] and rot [x,y,z,w] of the photo's camera; at: distance
+   *  along its view; tanV: tan(half its vertical fov); aspect: width / height. Hidden until show() asks for it. */
+  function setPhoto({ key, image, eye, rot, at, tanV, aspect }) {
+    clearPhoto(key);
     // through a canvas, as the cut-outs are (an <img> source stayed black here)
-    const c = document.createElement('canvas'); c.width = image.naturalWidth; c.height = image.naturalHeight;
+    const c = document.createElement('canvas'); c.width = image.naturalWidth || image.width; c.height = image.naturalHeight || image.height;
     c.getContext('2d').drawImage(image, 0, 0);
     const tex = new Texture(app.graphicsDevice, { name: 'photo', width: c.width, height: c.height, format: PIXELFORMAT_SRGBA8, mipmaps: true });
     tex.setSource(c);
@@ -92,28 +94,34 @@ export function createBillboards({ app }) {
       ent.addChild(quad);
     }
     ent.setPosition(eye[0], eye[1], eye[2]);
-    ent.setRotation(rot);
+    ent.setRotation(new Quat(rot[0], rot[1], rot[2], rot[3]));
     ent.enabled = false;
     app.root.addChild(ent);
-    panel = { ent, mats: [front, back], tex };
+    panels.set(key, { ent, mats: [front, back], tex });
   }
-  function clearPhoto() {
-    if (!panel) return;
-    panel.ent.destroy(); panel.mats.forEach((m) => m.destroy()); panel.tex.destroy(); panel = null;
+  function clearPhoto(key) {
+    const p = panels.get(key);
+    if (!p) return;
+    p.ent.destroy(); p.mats.forEach((m) => m.destroy()); p.tex.destroy(); panels.delete(key);
   }
-  /** the photo panel on (the people cards off: they are in it), or the people only */
-  function showPhoto(on) {
-    if (panel) panel.ent.enabled = on;
-    for (const it of items) it.ent.enabled = !on || !panel;
+  /** keys: the photos to show (a Set; null = all); whole: as whole photos (a photo's people are in it, so its cards
+   *  hide), else the people only */
+  function show(keys, whole) {
+    const on = (k) => !keys || keys.has(k);
+    for (const [k, p] of panels) p.ent.enabled = on(k) && whole;
+    for (const it of items) it.ent.enabled = on(it.key) && !(whole && panels.has(it.key));
+    app.renderNextFrame = true;
+  }
+  /** everything of one photo */
+  function remove(key) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (it.key !== key) continue;
+      it.ent.destroy(); it.mats.forEach((m) => m.destroy()); it.texs.forEach((t) => t.destroy()); items.splice(i, 1);
+    }
+    clearPhoto(key);
     app.renderNextFrame = true;
   }
 
-  function clear() {
-    for (const it of items) { it.ent.destroy(); it.mats.forEach((m) => m.destroy()); it.texs.forEach((t) => t.destroy()); }
-    items.length = 0;
-    clearPhoto();
-    app.renderNextFrame = true;
-  }
-
-  return { add, clear, setPhoto, showPhoto };
+  return { add, setPhoto, show, remove };
 }

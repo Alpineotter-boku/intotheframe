@@ -5,7 +5,8 @@
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
 import { Quat, Vec3 } from 'playcanvas';
-import { createBillboards } from './billboard.js?v=6';
+import { createBillboards } from './billboard.js?v=7';
+import { askName, savePhoto, deletePhoto, photosOf } from './album.js';
 import { cutPeople, feetOf } from './segment.js?v=3';
 import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
@@ -22,6 +23,9 @@ let viewer = null, cam = null, scene = null, boards = null;
 // the photo: overlay image + its 35 mm-equivalent focal length; lens on = the 3D view uses the photo's field of view
 const photo = { img: $('photo'), focal: 26, on: false, pose: null };
 let waiting = null;                                // a photo picked before its place: { blob, gps, dir, focal35 }
+// the place's photos (album.js records, oldest first), the one being placed now, and what is shown of them
+let shots = [], current = null;
+const view = { mode: 'none', sel: null, whole: false };   // mode: none (the place only) | one (sel) | all; whole: whole photos
 
 function msg(text, ms = 0) {
   const m = $('msg'); m.textContent = text || ''; m.hidden = !text;
@@ -41,8 +45,11 @@ $('homeMore').addEventListener('click', () => {
   $('homePlaces').hidden = !open; $('homeMore').setAttribute('aria-expanded', String(open));
 });
 $('homePhoto').addEventListener('click', async () => {
+  const name = await askName();
+  if (!name) return;
   const got = await pickPhoto();
   if (!got) return;
+  got.name = name;
   waiting = got;
   let list = [];
   try { list = await loadPlaces(); } catch (e) { /* the list screen says so */ }
@@ -99,6 +106,7 @@ async function open(place) {
     cam = viewer.app.root.findByName('camera');
     viewer.app.on('update', applyLens);             // after the viewer's own update: the photo's field of view
     boards = createBillboards({ app: viewer.app });
+    loadShots();
     window.__ready = true;
     if (adminKey() && scene.geo) {
       const fit = createGpsFit({ viewer, place: scene, toast: (t) => msg(t, 5000) });
@@ -192,12 +200,14 @@ async function loadPhoto(file) {
 
 /** got: { blob, gps, dir, focal35 } from the photo dialog */
 async function startAlign(got) {
+  got.id ||= crypto.randomUUID();
+  current = got; view.mode = 'one'; view.sel = got.id; view.whole = false;
   showFacts(got.date, null);
   try { await loadPhoto(got.blob); } catch (err) { msg('사진을 열지 못했습니다 (HEIC는 JPEG로 바꿔 올려 주세요)', 4000); return; }
   photo.on = true; photo.pose = null;
   photo.img.hidden = false; photo.img.style.opacity = 1;
   layoutPhoto();
-  $('align').hidden = true; $('goPhoto').hidden = true; showPhoto(false); $('showPhoto').hidden = true;
+  $('align').hidden = true; refresh(); renderAlbum();
   if (got.focal35 > 0) setFocal(Math.round(got.focal35));
   viewer.app.renderNextFrame = true;
   // the local GPU server first: the place forms from the photo with no hand work
@@ -229,7 +239,8 @@ async function autoLocate(got) {
     const { eye, fwd } = pose;
     flyTo({ eye, target: [eye[0] + fwd[0] * 5, eye[1] + fwd[1] * 5, eye[2] + fwd[2] * 5] });
     setFocal(Math.round(pose.focal35));
-    showFacts(got.date, matchScore(pose), pose.inliers);
+    got.score = matchScore(pose); got.points = pose.inliers;
+    showFacts(got.date, got.score, got.points);
     if (!isForming()) msg(`위치를 찾았습니다 (맞는 점 ${pose.inliers}개). 사진과 겹쳐 보고, 필요하면 조금 움직여 맞춘 뒤 확정하세요`, 6000);
     return pose;
   } catch (err) {
@@ -240,8 +251,10 @@ async function autoLocate(got) {
 }
 $('upBtn').addEventListener('click', async () => {
   if (!viewer) return;
+  const name = await askName();
+  if (!name) return;
   const got = await pickPhoto();
-  if (got) startAlign(got);
+  if (got) { got.name = name; startAlign(got); }
 });
 $('opacity').addEventListener('input', (e) => { photo.img.style.opacity = e.target.value / 100; });
 function setFocal(mm) {
@@ -275,17 +288,19 @@ window.addEventListener('resize', layoutPhoto);
 $('confirm').addEventListener('click', async () => {
   const btn = $('confirm'); btn.disabled = true;
   try {
-    const base = await standPerson();
-    if (!base) return;
-    await placePhoto(base);
-    photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false; $('showPhoto').hidden = false;
+    boards.remove(current.id);                      // confirmed again: the last try goes
+    const stood = await standPerson();
+    if (!stood) return;
+    const panel = await placePhoto(stood.person.feet);
+    photo.img.hidden = true; $('align').hidden = true; refresh();
+    keep(stood, panel);
     msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
   } catch (err) {
     console.error(err); msg(`인물을 세우지 못했습니다: ${err.message}`, 5000);
   } finally { btn.disabled = false; }
 });
 /** the person in the photo, cut out and stood where they were, seen from the camera as it is now (the photo's
- *  viewpoint); -> where they stand [x,y,z], else null and says why not */
+ *  viewpoint); -> { canvas: the cut-out, person: { feet, h, w, face } }, else null and says why not */
 async function standPerson() {
   {
     const eye = cam.getPosition().clone(), fwd = cam.forward.clone();
@@ -314,12 +329,14 @@ async function standPerson() {
     const h = top.y - bottom.y, w = h * (x1 - x0) / (y1 - y0);
     // shortcut: anchored under the cut-out's middle, which is the feet's spot only when the person stands upright
     const base = [bottom.x, bottom.y, bottom.z];
-    boards.add({ canvas: cut.canvas, feet: base, h, w, face: [eye.x, eye.y, eye.z] });
-    return base;
+    const person = { feet: base, h, w, face: [eye.x, eye.y, eye.z] };
+    boards.add({ key: current.id, canvas: cut.canvas, ...person });
+    return { canvas: cut.canvas, person };
   }
 }
 /** the whole photo as a panel in the space ("사진 보기"): across the photo's view, as far away as the person
- *  (base), else as the surface at the photo's centre; seen from the camera as it is now (the photo's viewpoint) */
+ *  (base), else as the surface at the photo's centre; seen from the camera as it is now (the photo's viewpoint).
+ *  -> the panel's placement, as kept in the album */
 async function placePhoto(base) {
   const eye = cam.getPosition().clone(), fwd = cam.forward.clone();
   const along = (p) => new Vec3(p[0] - eye.x, p[1] - eye.y, p[2] - eye.z).dot(fwd);
@@ -329,9 +346,10 @@ async function placePhoto(base) {
     at = hit ? along(hit.position.toArray()) : 0;
     if (!(at > 0.3)) at = 4;
   }
-  const r = photoRect();
-  boards.setPhoto({ image: photo.img, eye: [eye.x, eye.y, eye.z], rot: cam.getRotation().clone(), at,
-    tanV: tanHalfV() * (r.h / r.ch), aspect: r.w / r.h });
+  const r = photoRect(), q = cam.getRotation();
+  const panel = { eye: [eye.x, eye.y, eye.z], rot: [q.x, q.y, q.z, q.w], at, tanV: tanHalfV() * (r.h / r.ch), aspect: r.w / r.h };
+  boards.setPhoto({ key: current.id, image: photo.img, ...panel });
+  return panel;
 }
 
 // ================================================================= the place forms from the photo
@@ -351,11 +369,12 @@ async function formFromPhoto(got) {
   await new Promise((ok) => setTimeout(ok, 300));
   layoutPhoto();
   msg('사진 속 인물을 세우는 중…');
-  let base = null;
-  try { base = await standPerson(); } catch (err) { console.error(err); }   // no person (or none found): the place still forms
-  try { await placePhoto(base); } catch (err) { console.error(err); }
+  let stood = null, panel = null;
+  try { stood = await standPerson(); } catch (err) { console.error(err); }   // no person (or none found): the place still forms
+  try { panel = await placePhoto(stood?.person.feet); } catch (err) { console.error(err); }
   const eye = cam.getPosition().clone(), fwd = cam.forward.clone();   // copies: the camera moves on
   photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5], focal: photo.focal };
+  if (panel) keep(stood, panel);
   msg('');
   const reveal = createReveal(viewer);
   if (!reveal.hide([eye.x, eye.y, eye.z], [fwd.x, fwd.y, fwd.z])) { forming(false); return true; }
@@ -376,7 +395,7 @@ async function formFromPhoto(got) {
     setFocal(f0 + (Math.max(14, f0 * 0.65) - f0) * t);
   });
   photo.img.hidden = true; photo.img.style.opacity = $('opacity').value / 100;
-  document.body.classList.remove('revealing'); $('bar').hidden = false; $('goPhoto').hidden = false; $('showPhoto').hidden = false; $('facts').hidden = false;
+  document.body.classList.remove('revealing'); $('bar').hidden = false; $('facts').hidden = false; refresh();
   msg('사진 속 장소가 3D 공간으로 펼쳐졌습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 5000);
   return true;
 }
@@ -416,10 +435,7 @@ function flyTo(pose) {
 }
 /** the whole photo standing in the space where it was taken (on), or the person only (off); from the photo's
  *  viewpoint the panel covers the place exactly */
-function showPhoto(on) {
-  $('showPhoto').setAttribute('aria-pressed', String(on));
-  boards?.showPhoto(on);
-}
+function showPhoto(on) { view.whole = on; refresh(); }
 $('showPhoto').addEventListener('click', () => showPhoto($('showPhoto').getAttribute('aria-pressed') !== 'true'));
 // back to the photo's own viewpoint
 $('goPhoto').addEventListener('click', () => {
@@ -428,6 +444,97 @@ $('goPhoto').addEventListener('click', () => {
   if (photo.pose.focal) setFocal(photo.pose.focal);   // the photo's own lens (the reveal widens it)
   layoutPhoto();
   flyTo(photo.pose);
+});
+
+// ================================================================= the place's photos (album.js)
+/** what is seen of the photos, and the buttons that go with it */
+function refresh() {
+  boards?.show(view.mode === 'all' ? null : new Set(view.mode === 'one' && view.sel ? [view.sel] : []), view.whole);
+  $('showPhoto').setAttribute('aria-pressed', String(view.whole));
+  $('goPhoto').hidden = !(view.mode === 'one' && photo.pose);
+  $('showPhoto').hidden = view.mode === 'none' || (view.mode === 'one' && !photo.pose);
+  for (const b of document.querySelectorAll('#album .seg .btn')) b.setAttribute('aria-pressed', String(b.dataset.mode === view.mode));
+  for (const li of $('albumList').children) li.classList.toggle('sel', view.mode === 'one' && li.dataset.id === view.sel);
+}
+const canvasOf = async (blob) => {
+  const b = await createImageBitmap(blob), c = document.createElement('canvas');
+  c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); b.close();
+  return c;
+};
+/** the place's photos stood back where they were (hidden until chosen) */
+async function loadShots() {
+  try { shots = await photosOf(scene.id); } catch (err) { console.warn(err); shots = []; }
+  for (const r of shots) {
+    try {
+      if (r.cut && r.person) boards.add({ key: r.id, canvas: await canvasOf(r.cut), ...r.person });
+      if (r.panel) boards.setPhoto({ key: r.id, image: await canvasOf(r.photo), ...r.panel });
+    } catch (err) { console.warn(err); }
+  }
+  renderAlbum(); refresh();
+}
+/** the photo just placed -> the album (this computer only) */
+async function keep(stood, panel) {
+  const g = current;
+  try {
+    const rec = { id: g.id, place: scene.id, name: g.name, time: Date.now(), photoDate: g.date || null,
+      photo: await (await fetch(photo.img.src)).blob(),
+      cut: stood ? await new Promise((ok) => stood.canvas.toBlob(ok, 'image/png')) : null,
+      person: stood?.person || null, panel, pose: photo.pose, score: g.score ?? null, points: g.points ?? null };
+    await savePhoto(rec);
+    shots = shots.filter((r) => r.id !== rec.id).concat(rec);
+    renderAlbum(); refresh();
+  } catch (err) { console.error(err); msg('사진을 사진 목록에 저장하지 못했습니다', 4000); }
+}
+function renderAlbum() {
+  $('albumBtn').hidden = !shots.length; $('albumBtn').textContent = `사진 목록 ${shots.length}`;
+  if (!shots.length) { $('album').hidden = true; $('albumBtn').setAttribute('aria-pressed', 'false'); }
+  const p2 = (n) => String(n).padStart(2, '0');
+  const when = (t) => { const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+  $('albumList').replaceChildren(...shots.map((r) => {
+    const li = document.createElement('li'); li.dataset.id = r.id;
+    const pick = document.createElement('button'); pick.className = 'btn pick'; pick.title = '이 사진을 찍힌 자리에서 봅니다';
+    const img = document.createElement('img'); img.alt = ''; img.src = r.url ||= URL.createObjectURL(r.photo);
+    const text = document.createElement('span'), sub = document.createElement('small');
+    sub.textContent = `${r.photoDate ? `${r.photoDate.replace(/-/g, '.')} 촬영 · ` : ''}${when(r.time)} 올림`;
+    text.append(r.name, sub); pick.append(img, text);
+    pick.onclick = () => select(r);
+    const del = document.createElement('button'); del.className = 'btn del'; del.textContent = '사진 삭제';
+    del.onclick = () => drop(r);
+    li.append(pick, del);
+    return li;
+  }));
+  refresh();
+}
+/** one photo: shown alone, seen from where it was taken */
+async function select(r) {
+  if (!$('align').hidden) { msg('지금 맞추고 있는 사진을 먼저 확정하거나 취소해 주세요', 3500); return; }
+  view.mode = 'one'; view.sel = r.id;
+  photo.pose = r.pose; photo.img.src = r.url ||= URL.createObjectURL(r.photo);   // its size sets the lens
+  await photo.img.decode().catch(() => {});
+  showFacts(r.photoDate, r.score, r.points);
+  refresh();
+  $('goPhoto').click();
+}
+async function drop(r) {
+  if (!confirm(`${r.name} 님이 올린 이 사진을 지울까요?\n이 컴퓨터에서 완전히 지워지며 되돌릴 수 없습니다.`)) return;
+  try { await deletePhoto(r.id); } catch (err) { msg('사진을 지우지 못했습니다', 4000); return; }
+  boards.remove(r.id);
+  shots = shots.filter((s) => s.id !== r.id);
+  if (r.url) URL.revokeObjectURL(r.url);
+  if (view.sel === r.id) { view.sel = null; view.mode = 'none'; photo.pose = null; photo.on = false; $('facts').hidden = true; }
+  renderAlbum();
+  msg('사진을 지웠습니다', 2500);
+}
+$('albumBtn').addEventListener('click', () => {
+  const open = $('album').hidden;
+  $('album').hidden = !open; $('albumBtn').setAttribute('aria-pressed', String(open));
+});
+for (const b of document.querySelectorAll('#album .seg .btn')) b.addEventListener('click', () => {
+  const mode = b.dataset.mode;
+  if (mode === 'one') { const r = shots.find((s) => s.id === view.sel) || shots[shots.length - 1]; if (r) select(r); return; }
+  view.mode = mode;
+  if (mode === 'all') view.whole = false;           // everyone together: the people, not a stack of photos
+  refresh();
 });
 
 // ================================================================= start

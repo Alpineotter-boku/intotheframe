@@ -158,3 +158,12 @@ Open:
 - config.js: on localhost with scenes/places.json present, scenes/thumbs of those places load from scenes/, and the list
   falls back to it when the Worker can't be reached. Still online-only: phone QR relay, admin edits, GPS 맞추기,
   fonts (fall back to system fonts).
+
+## People and their photos (album.js, no accounts)
+- 사진 올리기 (home and scene) asks a name first (#who); a switch under it lists names used before (from the saved photos,
+  so a name goes with its last photo).
+- Each placed photo is kept in this browser's IndexedDB `itf-album` (not sent anywhere; per origin, so localhost and
+  Pages keep separate albums): photo, cut-out PNG, person card + photo panel placement, pose, score.
+- Scene: "사진 목록 N" opens #album (oldest first): 장소만 / 사진 하나 / 모두 함께 (view.mode), 사진 보기 = whole photos
+  (view.whole); clicking a photo shows it alone from where it was taken; 사진 삭제 (confirm) removes it for good.
+- billboard.js: everything is keyed by photo id; show(keys|null, whole), remove(key).

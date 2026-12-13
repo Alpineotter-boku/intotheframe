@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap">
 <link rel="stylesheet" href="vendor/pc/viewer.css">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <script type="importmap">
 { "imports": { "playcanvas": "./vendor/pc/playcanvas.min.mjs", "playcanvas/": "./vendor/pc/playcanvas/" } }
 </script>
@@ -52,11 +52,22 @@
   <button class="btn primary" id="upBtn">사진 올리기</button>
   <button class="btn" id="goPhoto" hidden>사진 시점으로</button>
   <button class="btn toggle" id="showPhoto" hidden aria-pressed="false" title="사진 전체(배경 포함)를 찍힌 자리에 세웁니다 / 끄면 인물만">사진 보기</button>
+  <button class="btn toggle" id="albumBtn" hidden aria-pressed="false" aria-controls="album">사진 목록</button>
   <button class="btn ghost" id="fitBtn" hidden>GPS 맞추기</button>
   <button class="btn ghost" id="thumbBtn" hidden title="지금 보이는 화면을 장소 목록의 썸네일과, 장소를 열 때의 첫 화면으로 씁니다">이 화면을 썸네일·시작 시점으로</button>
   <button class="btn ghost" id="viewsBtn" hidden>자동 정합 준비</button>
 </header>
 <div id="facts" class="facts" hidden></div>
+<!-- 이 장소에 올라온 사진들 (이 컴퓨터에만 저장) -->
+<section id="album" class="album" hidden aria-label="이 장소의 사진 목록">
+  <div class="seg" role="group" aria-label="보기">
+    <button class="btn small" data-mode="none" aria-pressed="false">장소만</button>
+    <button class="btn small" data-mode="one" aria-pressed="false">사진 하나</button>
+    <button class="btn small" data-mode="all" aria-pressed="false">모두 함께</button>
+  </div>
+  <ol id="albumList"></ol>
+  <p class="small">사진은 이 컴퓨터에만 저장됩니다</p>
+</section>
 <div id="fit" class="align" hidden>
   <p>노란 선(촬영할 때 걸은 GPS 경로)이 장면 속 실제 길 위에 오도록 맞추세요. 흰 십자 = GPS 기준점, 빨간 선 = 북쪽</p>
   <label>방향 <input id="fitNorth" type="range" min="0" max="360" step="0.5" value="0"> <span id="fitNorthText">0°</span></label>
@@ -73,6 +84,18 @@
   <button class="btn primary" id="confirm">정합 확정 · 인물 세우기</button>
   <button class="btn" id="cancel">취소</button>
 </div>
+
+<!-- 사진 올리기 전: 이름 -->
+<dialog id="who" class="dlg">
+  <form id="whoForm">
+    <h3>이름을 알려 주세요</h3>
+    <p>올린 사진은 이 이름으로 장소의 사진 목록에 남습니다. 이 컴퓨터에만 저장되고, 목록에서 언제든 지울 수 있습니다</p>
+    <input id="whoName" maxlength="20" placeholder="이름 또는 별명" autocomplete="off" required aria-label="이름">
+    <label class="switch" id="whoSwitch" hidden><input type="checkbox" id="whoShow" role="switch"> 전에 쓴 이름에서 고르기</label>
+    <div id="whoList" class="names" hidden></div>
+    <div class="row"><button class="btn primary">다음</button><button class="btn ghost" type="button" id="whoCancel">취소</button></div>
+  </form>
+</dialog>
 
 <!-- 사진 받기: 이 컴퓨터 / 휴대폰(QR) -->
 <dialog id="photoIn" class="dlg photo-in">
@@ -127,6 +150,6 @@
 
 <div id="msg" class="msg" hidden></div>
 
-<script type="module" src="app.js?v=29"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>
