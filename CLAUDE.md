@@ -16,10 +16,11 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
 ## Screens (index.html, one page)
 
 1. First screen (`./`): title over intro.js (a canvas of soft splats turning with the pointer; a viewfinder follows the
-   pointer, splats inside it in colour), bottom buttons 사진 올리기 / 장소 고르기.
+   pointer, splats inside it in colour), bottom button 사진 올리기; 장소 고르기 (the space without a photo) only after
+   the ⋯ toggle next to it — the photo comes first.
 2. 장소 고르기 (`?view=places`): the list from the Worker. 관리자 (password) → PLY 올리기 (converted in this browser,
    then sent), 이름 (name + 주소·설명), 원본 영상 GPS, 위치 (GPS) and 지우기 per place.
-3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel, 사진 시점으로; admin: "이 화면을 썸네일·시작 시점으로" (captureFrame 960×540 -> PUT thumb.jpg, and PATCH view = where the place opens).
+3. Scene (`?s=<id>`): viewer, 사진 올리기, alignment panel (only when the automatic fit is not available or fails), 사진 시점으로; admin: "이 화면을 썸네일·시작 시점으로" (captureFrame 960×540 -> PUT thumb.jpg, and PATCH view = where the place opens).
 
 Photo first: 사진 올리기 → photo dialog (this computer: file / drag and drop; phone: QR → phone.html) → the photo's GPS
 picks the nearest place within 3 km (NEAR_KM in app.js) → scene opens with the photo ready to align. No GPS / nothing near:
@@ -103,6 +104,18 @@ Gotchas (found the hard way): the camera pose must be forced in 'update' AND 'pr
 in update; the photo lens there narrows the view); captureFrame puts the viewer's camera back, so view axes are
 computed from the pose, not read from the entity; the picker keeps its own aspect, so picks use the view's projection;
 modules are cached per ?v=, use a fresh number.
+
+## The place forms from the photo (photo first)
+
+A photo with the automatic fit available (locator server up, place has reference views): the view stays covered
+(`body.forming`: black `#cover` under the photo, a scan line `#scan` over it, progress in `#msg`) while autoLocate runs and
+standPerson() cuts out and stands the person — no overlay check, no 확정 click. Then reveal.js: the engine's
+work-buffer modifier (GSplatComponent#setWorkBufferModifier, WORKBUFFER_UPDATE_ALWAYS; ~28 fps on 5 M splats) fades
+each splat by the angle from the photo's eye/direction: the cone opens to the photo's frame under the photo (0.9 s),
+the photo fades (1.2 s), then everything around forms while the camera steps back 0.9 and the lens widens to 0.65×
+(3.2 s); then the modifier is removed. GPS / no server / failure: the old way (half-clear photo + align panel).
+Not this: the viewer's own stochastic projector (vendor/pc/viewer.js projectorWGSL) only draws in performance mode,
+and engine material chunks (scene.gsplat.material gsplatModifyVS) don't reach the work buffer.
 
 ## How alignment works
 

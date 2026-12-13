@@ -57,6 +57,15 @@ em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 40
 .small { font-size: 12px; color: #889; }
 
 /* 3. scene: the photo over the view (clicks go through to the viewer) */
+/* the photo comes first: the view stays covered while the place is found, the photo glows with a scan line */
+.cover, .scan { display: none; }
+body.forming .cover { display: block; position: fixed; inset: 0; z-index: 4; background: #0d0f12; }
+body.forming .scan { display: block; position: fixed; z-index: 6; pointer-events: none; overflow: hidden; }
+body.forming .scan::after { content: ""; position: absolute; left: 0; right: 0; height: 18%; top: -18%;
+  background: linear-gradient(to bottom, transparent, rgba(255,255,255,.22), transparent); animation: scan 2.2s ease-in-out infinite; }
+@keyframes scan { to { top: 100%; } }
+@media (prefers-reduced-motion: reduce) { body.forming .scan::after { animation: none; top: 0; height: 100%; background: rgba(255,255,255,.06); } }
+.home-actions .more { min-width: 0; padding-left: 18px; padding-right: 18px; }
 .photo { position: fixed; z-index: 5; pointer-events: none; outline: 1px solid rgba(255,255,255,.6); }
 .bar { position: fixed; z-index: 10; top: 12px; left: 12px; display: flex; align-items: center; gap: 10px;
   background: rgba(20,20,20,.8); padding: 6px 10px; border-radius: 10px; backdrop-filter: blur(6px); }

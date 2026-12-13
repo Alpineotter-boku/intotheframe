@@ -11,6 +11,7 @@ import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
 import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js';
+import { createReveal } from './reveal.js?v=2';
 import { photoPose } from './geoalign.js';
 import { createGpsFit } from './gpsfit.js';
 import { serverInfo, buildViews, locate } from './autoalign.js?v=11';
@@ -34,6 +35,11 @@ function showHome() {
   stopIntro = createIntro($('intro'));
 }
 $('homePlaces').addEventListener('click', () => go('places'));
+// the place list (the space without a photo) waits behind a toggle: the photo comes first
+$('homeMore').addEventListener('click', () => {
+  const open = $('homePlaces').hidden;
+  $('homePlaces').hidden = !open; $('homeMore').setAttribute('aria-expanded', String(open));
+});
 $('homePhoto').addEventListener('click', async () => {
   const got = await pickPhoto();
   if (!got) return;
@@ -73,6 +79,7 @@ async function open(place) {
   }
   if (!place) { msg('장소를 찾을 수 없습니다'); return; }
   scene = place;
+  if (waiting) forming(true);                       // a photo came first: the place stays hidden until it forms from it
   document.title = `${scene.name} — Into the Frame`;
   $('name').textContent = scene.name;
   $('bar').hidden = false;
@@ -109,7 +116,7 @@ async function open(place) {
         finally { $('viewsBtn').disabled = false; }
       };
     });
-    if (waiting) { const w = waiting; waiting = null; startAlign(w); }
+    if (waiting) { const w = waiting; waiting = null; startAlign(w); } else forming(false);
   });
 }
 
@@ -136,7 +143,8 @@ function photoRect() {
 function layoutPhoto() {
   if (!photo.img.naturalWidth || !viewer) return;
   const r = photoRect();
-  Object.assign(photo.img.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  const box = { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` };
+  Object.assign(photo.img.style, box); Object.assign($('scan').style, box);
 }
 /** tan(half the camera's vertical fov) so the photo's rectangle covers the photo's own field of view
  *  (35 mm equivalent: the diagonal is 43.27 mm) */
@@ -187,14 +195,20 @@ async function startAlign(got) {
   showFacts(got.date, null);
   try { await loadPhoto(got.blob); } catch (err) { msg('사진을 열지 못했습니다 (HEIC는 JPEG로 바꿔 올려 주세요)', 4000); return; }
   photo.on = true; photo.pose = null;
-  photo.img.hidden = false; photo.img.style.opacity = $('opacity').value / 100;
+  photo.img.hidden = false; photo.img.style.opacity = 1;
   layoutPhoto();
-  $('align').hidden = false; $('goPhoto').hidden = true;
+  $('align').hidden = true; $('goPhoto').hidden = true;
   if (got.focal35 > 0) setFocal(Math.round(got.focal35));
   viewer.app.renderNextFrame = true;
-  // the local GPU server first (finds the photo's camera from the picture itself); GPS / by hand if it can't
+  // the local GPU server first: the place forms from the photo with no hand work
   const server = await serverInfo();
-  if (server?.places.includes(scene.id) && await autoLocate(got)) return;
+  if (server?.places.includes(scene.id)) {
+    forming(true);
+    if (await formFromPhoto(got)) return;
+  }
+  // GPS / by hand: the place shows under the half-clear photo
+  forming(false);
+  photo.img.style.opacity = $('opacity').value / 100; $('align').hidden = false;
   // GPS first: a place fitted to GPS puts the camera where the photo was taken; then it is fine-tuned by hand
   const pose = photoPose(scene, got.gps, got.dir);
   if (pose) {
@@ -208,7 +222,7 @@ async function startAlign(got) {
 }
 async function autoLocate(got) {
   // the photo's lens must be off meanwhile: the picker's depth would be drawn with one field of view and read with another
-  photo.img.hidden = true; photo.on = false; $('confirm').disabled = true;
+  photo.img.hidden = !isForming(); photo.on = false; $('confirm').disabled = true;
   try {
     const blob = await (await fetch(photo.img.src)).blob();
     const pose = await locate(viewer, scene, blob, got.focal35, (t) => msg(t));
@@ -216,8 +230,8 @@ async function autoLocate(got) {
     flyTo({ eye, target: [eye[0] + fwd[0] * 5, eye[1] + fwd[1] * 5, eye[2] + fwd[2] * 5] });
     setFocal(Math.round(pose.focal35));
     showFacts(got.date, matchScore(pose), pose.inliers);
-    msg(`위치를 찾았습니다 (맞는 점 ${pose.inliers}개). 사진과 겹쳐 보고, 필요하면 조금 움직여 맞춘 뒤 확정하세요`, 6000);
-    return true;
+    if (!isForming()) msg(`위치를 찾았습니다 (맞는 점 ${pose.inliers}개). 사진과 겹쳐 보고, 필요하면 조금 움직여 맞춘 뒤 확정하세요`, 6000);
+    return pose;
   } catch (err) {
     console.error(err);
     msg(`자동 정합을 하지 못했습니다: ${err.message}. 손으로 맞춰 주세요`, 6000);
@@ -253,7 +267,7 @@ function showFacts(photoDay, score, points) {
     score !== null ? `위치 정합 정확도 ${score}% <small>맞는 점 ${points}개</small>` : '',
     '<small>빛·날씨·물건은 그때와 다를 수 있지만, 위치는 사진에 맞췄습니다</small>',
   ].filter(Boolean).join('<br>');
-  $('facts').hidden = false;
+  $('facts').hidden = isForming();
 }
 window.addEventListener('resize', layoutPhoto);
 
@@ -261,11 +275,22 @@ window.addEventListener('resize', layoutPhoto);
 $('confirm').addEventListener('click', async () => {
   const btn = $('confirm'); btn.disabled = true;
   try {
+    if (!await standPerson()) return;
+    photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false;
+    msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
+  } catch (err) {
+    console.error(err); msg(`인물을 세우지 못했습니다: ${err.message}`, 5000);
+  } finally { btn.disabled = false; }
+});
+/** the person in the photo, cut out and stood where they were, seen from the camera as it is now (the photo's
+ *  viewpoint); -> true when stood, else says why not */
+async function standPerson() {
+  {
     const eye = cam.getPosition().clone(), fwd = cam.forward.clone();
     photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5] };
     msg('사진 속 인물을 찾는 중… (처음엔 모델을 내려받느라 조금 걸립니다)');
     const cut = await cutPeople(photo.img);
-    if (!cut) { msg('사진에서 사람을 찾지 못했습니다', 3500); return; }
+    if (!cut) { msg('사진에서 사람을 찾지 못했습니다', 3500); return false; }
     const r = photoRect(), W = photo.img.naturalWidth, H = photo.img.naturalHeight;
     const [x0, y0, x1, y1] = cut.box;
     const screen = (px, py) => [r.x + (px / W) * r.w, r.y + (py / H) * r.h];
@@ -273,7 +298,7 @@ $('confirm').addEventListener('click', async () => {
     const pf = await feetOf(photo.img, cut.box).catch((e) => { console.warn(e); return null; });
     const [fx, fy] = pf ? [pf[0], Math.max(pf[1], y1)] : [(x0 + x1) / 2, y1];
     const feet = await floorAt(...screen(fx, fy), eye);
-    if (!feet) { msg('발밑의 바닥을 찾지 못했습니다. 시점을 조금 바꿔 다시 확정해 보세요', 4000); return; }
+    if (!feet) { msg('발밑의 바닥을 찾지 못했습니다. 시점을 조금 바꿔 다시 확정해 보세요', 4000); return false; }
     // the card stands in the vertical plane through the feet, facing the camera; the cut-out (perhaps knees up) is
     // where the photo's rays meet that plane, so it lifts off the floor when the legs are hidden
     const n = new Vec3(feet.x - eye.x, 0, feet.z - eye.z).normalize();
@@ -288,12 +313,54 @@ $('confirm').addEventListener('click', async () => {
     // shortcut: anchored under the cut-out's middle, which is the feet's spot only when the person stands upright
     const base = [bottom.x, bottom.y, bottom.z];
     boards.add({ canvas: cut.canvas, feet: base, h, w, face: [eye.x, eye.y, eye.z] });
-    photo.img.hidden = true; $('align').hidden = true; $('goPhoto').hidden = false;
-    msg('인물을 세웠습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 4500);
-  } catch (err) {
-    console.error(err); msg(`인물을 세우지 못했습니다: ${err.message}`, 5000);
-  } finally { btn.disabled = false; }
-});
+    return true;
+  }
+}
+
+// ================================================================= the place forms from the photo
+// While the photo is matched and the person stood up, the view stays covered (the photo on black, a scan line);
+// then the splats appear from the photo outward (reveal.js) and the photo gives way to the place.
+const isForming = () => document.body.classList.contains('forming');
+function forming(on) {
+  document.body.classList.toggle('forming', on);
+  $('bar').hidden = on; if (on) $('facts').hidden = true;
+}
+async function formFromPhoto(got) {
+  const pose = await autoLocate(got);
+  if (!pose) return false;
+  // wait for the camera to arrive at the photo's viewpoint (flyTo animates)
+  const at = new Vec3(...pose.eye);
+  for (let t = 0; t < 60 && cam.getPosition().distance(at) > 0.005; t++) await new Promise((ok) => setTimeout(ok, 50));
+  await new Promise((ok) => setTimeout(ok, 300));
+  layoutPhoto();
+  msg('사진 속 인물을 세우는 중…');
+  try { await standPerson(); } catch (err) { console.error(err); }   // no person (or none found): the place still forms
+  const eye = cam.getPosition().clone(), fwd = cam.forward.clone();   // copies: the camera moves on
+  photo.pose = { eye: [eye.x, eye.y, eye.z], target: [eye.x + fwd.x * 5, eye.y + fwd.y * 5, eye.z + fwd.z * 5] };
+  msg('');
+  const reveal = createReveal(viewer);
+  if (!reveal.hide([eye.x, eye.y, eye.z], [fwd.x, fwd.y, fwd.z])) { forming(false); return true; }
+  await new Promise((ok) => setTimeout(ok, 200));
+  // cos of the photo's half diagonal, from the lens the view now has
+  const r = photoRect(), tv = tanHalfV() * (r.h / r.ch), a = r.w / r.h;
+  const cosFrame = 1 / Math.sqrt(1 + tv * tv * (1 + a * a));
+  forming(false); $('bar').hidden = true;
+  // while the rest forms: a step back and a wider lens, so the photo opens into the space around it
+  const f0 = photo.focal, back = 0.9;
+  let stepped = false;
+  await reveal.play(cosFrame, (k) => { photo.img.style.opacity = k; }, (t) => {
+    if (!stepped) {
+      stepped = true;
+      const e = [eye.x - fwd.x * back, eye.y - fwd.y * back + 0.1, eye.z - fwd.z * back];
+      flyTo({ eye: e, target: photo.pose.target });
+    }
+    setFocal(f0 + (Math.max(14, f0 * 0.65) - f0) * t);
+  });
+  photo.img.hidden = true; photo.img.style.opacity = $('opacity').value / 100;
+  $('bar').hidden = false; $('goPhoto').hidden = false; $('facts').hidden = false;
+  msg('사진 속 장소가 3D 공간으로 펼쳐졌습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 5000);
+  return true;
+}
 
 /** the floor under screen point (sx, sy): the splat surface there (picker), else the scene's ground plane.
  *  Feet are often hidden behind a chair or desk in the photo; a hit well above the ground is that furniture, not the floor. */

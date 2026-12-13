@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap">
 <link rel="stylesheet" href="vendor/pc/viewer.css">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script type="importmap">
 { "imports": { "playcanvas": "./vendor/pc/playcanvas.min.mjs", "playcanvas/": "./vendor/pc/playcanvas/" } }
 </script>
@@ -23,7 +23,8 @@
   </div>
   <div class="home-actions">
     <button class="btn big primary" id="homePhoto">사진 올리기</button>
-    <button class="btn big" id="homePlaces">장소 고르기</button>
+    <button class="btn big ghost more" id="homeMore" aria-expanded="false" aria-controls="homePlaces" title="사진 없이 공간만 보기">⋯</button>
+    <button class="btn big" id="homePlaces" hidden>장소 고르기</button>
   </div>
 </section>
 
@@ -42,7 +43,9 @@
 
 <!-- 3. 장면: 뷰어 + 사진 겹치기 + 정합 -->
 <div id="viewer"></div>
+<div id="cover" class="cover" aria-hidden="true"></div>
 <img id="photo" class="photo" alt="" hidden>
+<div id="scan" class="scan" aria-hidden="true"></div>
 <header id="bar" class="bar" hidden>
   <a class="back" href="?view=places" title="장소 고르기">←</a>
   <b id="name"></b>
@@ -96,7 +99,7 @@
   <p id="okInfo" class="small"></p>
   <div class="row">
     <button class="btn ghost" id="okAgain">다른 사진</button>
-    <button class="btn primary" id="okGo">네, 위치 정합 시작</button>
+    <button class="btn primary" id="okGo">네, 이 사진으로</button>
   </div>
 </dialog>
 
@@ -123,6 +126,6 @@
 
 <div id="msg" class="msg" hidden></div>
 
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=22"></script>
 </body>
 </html>
