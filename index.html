@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap">
 <link rel="stylesheet" href="vendor/pc/viewer.css">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=17">
 <script type="importmap">
 { "imports": { "playcanvas": "./vendor/pc/playcanvas.min.mjs", "playcanvas/": "./vendor/pc/playcanvas/" } }
 </script>
@@ -52,7 +52,7 @@
   <button class="btn primary" id="upBtn">사진 올리기</button>
   <button class="btn" id="goPhoto" hidden>사진 시점으로</button>
   <button class="btn toggle" id="showPhoto" hidden aria-pressed="false" title="사진 전체(배경 포함)를 찍힌 자리에 세웁니다 / 끄면 인물만">사진 보기</button>
-  <button class="btn" id="fixBtn" hidden title="자동으로 찾은 위치가 조금 어긋났을 때, 사진을 겹쳐 보며 손으로 다시 맞춥니다">사진 위치 수정</button>
+  <button class="btn" id="fixBtn" hidden title="사진(인물·배경)을 공간 속에서 옮기고, 돌리고, 크기를 바꿉니다">사진 위치 수정</button>
   <button class="btn toggle" id="albumBtn" hidden aria-pressed="false" aria-controls="album">사진 목록</button>
   <button class="btn ghost" id="fitBtn" hidden>GPS 맞추기</button>
   <button class="btn ghost" id="thumbBtn" hidden title="지금 보이는 화면을 장소 목록의 썸네일과, 장소를 열 때의 첫 화면으로 씁니다">이 화면을 썸네일·시작 시점으로</button>
@@ -77,6 +77,26 @@
   <button class="btn" id="fitTop">위에서 보기</button>
   <button class="btn primary" id="fitSave">저장</button>
   <button class="btn" id="fitCancel">취소</button>
+</div>
+<div id="adjust" class="align adjust" hidden>
+  <p>사진 위치 수정 <span class="hint">화살표를 끌거나 숫자를 바꾸세요 · <b class="ax-x">X</b> 좌우 · <b class="ax-y">Y</b> 위아래 · <b class="ax-z">Z</b> 앞뒤</span></p>
+  <div class="seg" role="group" aria-label="화살표 도구">
+    <button class="btn small" data-tool="t" aria-pressed="true">이동</button>
+    <button class="btn small" data-tool="r" aria-pressed="false">회전</button>
+    <button class="btn small" data-tool="s" aria-pressed="false">크기</button>
+  </div>
+  <div class="nums">
+    <span>위치(m)</span><label class="ax-x">X <input type="number" step="0.01" data-k="pos" data-i="0"></label><label class="ax-y">Y <input type="number" step="0.01" data-k="pos" data-i="1"></label><label class="ax-z">Z <input type="number" step="0.01" data-k="pos" data-i="2"></label>
+  </div>
+  <div class="nums">
+    <span>회전(°)</span><label class="ax-x">X <input type="number" step="1" data-k="rot" data-i="0"></label><label class="ax-y">Y <input type="number" step="1" data-k="rot" data-i="1"></label><label class="ax-z">Z <input type="number" step="1" data-k="rot" data-i="2"></label>
+  </div>
+  <div class="nums"><span>크기</span><label class="">배 <input type="number" step="0.01" data-k="scale" data-i="0"></label></div>
+  <div class="row">
+    <button class="btn primary" id="adjSave">저장</button>
+    <button class="btn" id="adjReset">처음 위치로</button>
+    <button class="btn" id="adjCancel">취소</button>
+  </div>
 </div>
 <div id="align" class="align" hidden>
   <p>화면을 움직여 사진과 겹치도록 맞추세요 <span class="hint">PC: 드래그·휠·WASD / 터치: 손가락</span></p>
@@ -151,6 +171,6 @@
 
 <div id="msg" class="msg" hidden></div>
 
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=35"></script>
 </body>
 </html>

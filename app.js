@@ -4,8 +4,8 @@
 // The viewer is the SuperSplat viewer (PlayCanvas, MIT; vendor/pc), set up as in Previz viewer.js.
 import { createViewer } from './vendor/pc/viewer.js';
 import { defaultSettings } from './vendor/pc/settings.js';
-import { Quat, Vec3 } from 'playcanvas';
-import { createBillboards } from './billboard.js?v=7';
+import { Quat, Vec3, Gizmo, TranslateGizmo, RotateGizmo, ScaleGizmo } from 'playcanvas';
+import { createBillboards } from './billboard.js?v=8';
 import { askName, savePhoto, deletePhoto, photosOf } from './album.js';
 import { cutPeople, feetOf } from './segment.js?v=3';
 import { createIntro } from './intro.js';
@@ -201,6 +201,7 @@ async function loadPhoto(file) {
 /** got: { blob, gps, dir, focal35 } from the photo dialog */
 async function startAlign(got) {
   got.id ||= crypto.randomUUID();
+  endFix(false);
   current = got; view.mode = 'one'; view.sel = got.id; view.whole = false;
   showFacts(got.date, null);
   try { await loadPhoto(got.blob); } catch (err) { msg('사진을 열지 못했습니다 (HEIC는 JPEG로 바꿔 올려 주세요)', 4000); return; }
@@ -263,16 +264,76 @@ function setFocal(mm) {
 }
 $('focal').addEventListener('input', (e) => setFocal(+e.target.value));
 $('cancel').addEventListener('click', () => { photo.img.hidden = true; $('align').hidden = true; photo.on = !!photo.pose; if (!photo.pose) $('facts').hidden = true; refresh(); });
-// the photo's place by hand, when the automatic one is a little off: back to its viewpoint with the photo over the view;
-// 정합 확정 stands it again and replaces the saved one (keeps its place in the list)
+// ================================================================= 사진 위치 수정: move / turn / size the photo as one
+// The engine's gizmos (coloured arrows, rings, boxes) and number boxes edit the same thing: billboard.js adjust().
+let gz = null, fixing = null;                       // fixing: { key, saved }
+function tools() {
+  if (gz) return gz;
+  const layer = Gizmo.createLayer(viewer.app);
+  cam.camera.layers = [...cam.camera.layers, layer.id];
+  gz = { t: new TranslateGizmo(cam.camera, layer), r: new RotateGizmo(cam.camera, layer), s: new ScaleGizmo(cam.camera, layer) };
+  gz.s.uniform = true;                              // one size for the whole photo
+  for (const g of Object.values(gz)) g.size = 1.6;  // big enough to grab at a few metres
+  for (const g of Object.values(gz)) { g.on('transform:move', fromTools); g.on('transform:end', fromTools); }
+  viewer.app.on('update', () => { if (fixing) viewer.app.renderNextFrame = true; });   // the viewer draws on demand
+  // a press on an arrow is the arrow's alone: the viewer's camera listens on the same canvas, before the gizmo, so the
+  // press is caught on the way down (capture) and handed to the gizmo only.
+  // shortcut: uses the gizmo's private _getSelection/_onPointerDown (engine 2.24); recheck when the engine is updated
+  $('viewer').addEventListener('pointerdown', (e) => {
+    const g = fixing && gz[fixing.tool];
+    if (!g || e.target !== viewer.app.graphicsDevice.canvas || !g._getSelection(e.offsetX, e.offsetY)[0]) return;
+    e.stopPropagation();
+    g._onPointerDown(e);
+  }, true);
+  return gz;
+}
+function useTool(k) {
+  const t = tools(), node = boards.handle(fixing.key);
+  for (const [n, g] of Object.entries(t)) { g.detach(); if (n === k && node) g.attach([node]); }
+  fixing.tool = k;
+  for (const b of document.querySelectorAll('#adjust [data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === k));
+}
+const adjInputs = () => [...document.querySelectorAll('#adjust input[data-k]')];
+function toInputs(a) {
+  for (const i of adjInputs()) i.value = i.dataset.k === 'scale' ? a.scale : a[i.dataset.k][+i.dataset.i];
+}
+function fromTools() { if (fixing) toInputs(boards.adjustOf(fixing.key)); }
+function fromInputs() {
+  const a = { pos: [0, 0, 0], rot: [0, 0, 0], scale: 1 };
+  for (const i of adjInputs()) {
+    const v = parseFloat(i.value);
+    if (!Number.isFinite(v)) continue;
+    if (i.dataset.k === 'scale') a.scale = Math.max(0.05, v); else a[i.dataset.k][+i.dataset.i] = v;
+  }
+  boards.adjust(fixing.key, a);
+  useTool(fixing.tool);                             // the arrows follow
+}
+for (const i of adjInputs()) i.addEventListener('input', () => { if (fixing) fromInputs(); });
+for (const b of document.querySelectorAll('#adjust [data-tool]')) b.addEventListener('click', () => fixing && useTool(b.dataset.tool));
 $('fixBtn').addEventListener('click', () => {
-  if (!photo.pose || !current) return;
-  $('goPhoto').click();
-  boards.show(new Set(), false);                    // its old cut-out would stand in the way while lining up
-  photo.img.hidden = false; photo.img.style.opacity = $('opacity').value / 100; layoutPhoto();
-  $('align').hidden = false; $('goPhoto').hidden = true; $('showPhoto').hidden = true; $('fixBtn').hidden = true;
-  current.score = null; current.points = null;     // fitted by hand now: no automatic accuracy
-  msg('사진과 공간이 겹치도록 화면을 움직이고(화각·투명도도 조절), "정합 확정"을 누르세요', 6000);
+  if (!current || !boards.handle(current.id)) return;
+  fixing = { key: current.id, saved: shots.find((r) => r.id === current.id)?.adjust || null };
+  toInputs(boards.adjustOf(fixing.key));
+  $('adjust').hidden = false; refresh();
+  useTool('t');
+});
+function endFix(keepIt) {
+  if (!fixing) return;
+  if (!keepIt) boards.adjust(fixing.key, fixing.saved || {});
+  for (const g of Object.values(gz || {})) g.detach();
+  fixing = null; $('adjust').hidden = true; refresh();
+}
+$('adjReset').addEventListener('click', () => { if (!fixing) return; boards.adjust(fixing.key, {}); toInputs(boards.adjustOf(fixing.key)); useTool(fixing.tool); });
+$('adjCancel').addEventListener('click', () => endFix(false));
+$('adjSave').addEventListener('click', async () => {
+  if (!fixing) return;
+  const rec = shots.find((r) => r.id === fixing.key);
+  if (!rec) { msg('아직 사진 목록에 저장 중입니다. 잠시 뒤 다시 눌러 주세요', 3000); return; }
+  rec.adjust = boards.adjustOf(fixing.key);
+  const { url, ...plain } = rec;                    // the object URL is for this page only
+  try { await savePhoto(plain); } catch (err) { msg('저장하지 못했습니다', 4000); return; }
+  endFix(true);
+  msg('사진 위치를 저장했습니다', 2500);
 });
 
 /** how exact the automatic fit is, 0–100: the agreeing points' mean miss on the photo (0 px = 100, 1 % of the photo's
@@ -465,7 +526,7 @@ function refresh() {
   $('showPhoto').setAttribute('aria-pressed', String(view.whole));
   $('goPhoto').hidden = !(view.mode === 'one' && photo.pose);
   $('showPhoto').hidden = view.mode === 'none' || (view.mode === 'one' && !photo.pose);
-  $('fixBtn').hidden = $('goPhoto').hidden || !$('align').hidden;
+  $('fixBtn').hidden = $('goPhoto').hidden || !$('align').hidden || !!fixing;
   for (const b of document.querySelectorAll('#album .seg .btn')) b.setAttribute('aria-pressed', String(b.dataset.mode === view.mode));
   for (const li of $('albumList').children) li.classList.toggle('sel', view.mode === 'one' && li.dataset.id === view.sel);
 }
@@ -481,6 +542,7 @@ async function loadShots() {
     try {
       if (r.cut && r.person) boards.add({ key: r.id, canvas: await canvasOf(r.cut), ...r.person });
       if (r.panel) boards.setPhoto({ key: r.id, image: await canvasOf(r.photo), ...r.panel });
+      if (r.adjust) boards.adjust(r.id, r.adjust);
     } catch (err) { console.warn(err); }
   }
   renderAlbum(); refresh();
@@ -521,6 +583,7 @@ function renderAlbum() {
 /** one photo: shown alone, seen from where it was taken */
 async function select(r) {
   if (!$('align').hidden) { msg('지금 맞추고 있는 사진을 먼저 확정하거나 취소해 주세요', 3500); return; }
+  endFix(false);
   view.mode = 'one'; view.sel = r.id;
   current = { id: r.id, name: r.name, date: r.photoDate, time: r.time, score: r.score, points: r.points };   // for 사진 위치 수정
   photo.pose = r.pose; photo.img.src = r.url ||= URL.createObjectURL(r.photo);   // its size sets the lens
@@ -530,6 +593,7 @@ async function select(r) {
   $('goPhoto').click();
 }
 async function drop(r) {
+  if (fixing?.key === r.id) endFix(false);
   if (!confirm(`${r.name} 님이 올린 이 사진을 지울까요?\n이 컴퓨터에서 완전히 지워지며 되돌릴 수 없습니다.`)) return;
   try { await deletePhoto(r.id); } catch (err) { msg('사진을 지우지 못했습니다', 4000); return; }
   boards.remove(r.id);

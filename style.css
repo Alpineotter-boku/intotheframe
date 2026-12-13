@@ -133,3 +133,15 @@ body.phone img { max-width: 100%; border-radius: 10px; }
 .album .del { background: transparent; color: #c99; font-size: 12px; padding: 4px 8px; }
 .album > p { margin: 8px 0 0; }
 @media (max-width: 640px) { .album { top: auto; bottom: 12px; width: calc(100% - 24px); max-height: 40vh; } }
+
+/* 사진 위치 수정: arrows (engine gizmos: red X, green Y, blue Z) and the same numbers */
+.adjust .seg, .adjust .row { display: flex; gap: 4px; }
+.adjust .seg .btn[aria-pressed="true"] { background: #fff; color: #111; }
+.adjust .nums { display: flex; align-items: center; gap: 8px; }
+.adjust .nums > span { color: #aab; font-size: 12px; min-width: 46px; }
+.adjust input { width: 64px; font: inherit; font-size: 13px; color: #eee; background: #0d0f12; border: 1px solid #333; border-radius: 6px; padding: 4px 6px; }
+.ax-x { color: #ff6b6b; } .ax-y { color: #6bdc6b; } .ax-z { color: #6ba7ff; }
+.align.adjust { left: auto; right: 12px; transform: none; width: 360px; justify-content: flex-start; gap: 8px; }
+.align.adjust p { text-align: left; }
+.align.adjust .hint { display: block; margin: 2px 0 0; }
+@media (max-width: 640px) { .align.adjust { right: 12px; left: 12px; width: auto; } }

@@ -166,6 +166,8 @@ Open:
   Pages keep separate albums): photo, cut-out PNG, person card + photo panel placement, pose, score.
 - Scene: "사진 목록 N" opens #album (oldest first): 장소만 / 사진 하나 / 모두 함께 (view.mode), 사진 보기 = whole photos
   (view.whole); clicking a photo shows it alone from where it was taken; 사진 삭제 (confirm) removes it for good.
-- 사진 위치 수정 (#fixBtn, with 사진 시점으로): back to the photo's viewpoint, photo over the view, align panel; 정합 확정
-  stands it again and replaces the record (same id and time; score cleared, fitted by hand). 취소 keeps the old one.
+- 사진 위치 수정 (#fixBtn → #adjust): moves / turns / sizes the photo (its card and panel, one group in billboard.js at
+  the feet, else the panel's centre) with the engine's gizmos (TranslateGizmo / RotateGizmo / ScaleGizmo uniform; red X,
+  green Y, blue Z) or the same numbers; 저장 keeps record.adjust {pos, rot (deg), scale}, applied on load; 취소 restores.
+  A press on an arrow is caught in capture on #viewer and handed to the gizmo only (else the camera moves too).
 - billboard.js: everything is keyed by photo id; show(keys|null, whole), remove(key).

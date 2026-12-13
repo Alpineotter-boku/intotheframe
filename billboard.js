@@ -5,7 +5,9 @@
 // The whole photo can stand there too (setPhoto): a panel across the photo's view at the person's distance, so from
 // where it was taken it covers the place exactly, and from elsewhere it is a picture standing in the space.
 // Everything belongs to one photo (key); show() picks which photos are seen, as people or as whole photos.
-import { Entity, StandardMaterial, Texture, Color, Quat, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT } from 'playcanvas';
+// A photo's card and panel hang under one group at its pivot (the feet, else the panel's centre), so the photo can be
+// moved, turned and sized as one (adjust; 사진 위치 수정).
+import { Entity, StandardMaterial, Texture, Color, Quat, Vec3, PIXELFORMAT_SRGBA8, CULLFACE_BACK, CULLFACE_FRONT } from 'playcanvas';
 
 const FILL = '#3a3a3a', LINE = '#f2f2f2';
 
@@ -28,6 +30,17 @@ function silhouette(canvas) {
 
 export function createBillboards({ app }) {
   const items = [];
+  const groups = new Map();                          // key -> { ent, pivot [x,y,z] }
+  function groupOf(key, pivot) {
+    let g = groups.get(key);
+    if (!g) {
+      const ent = new Entity('photo-group');
+      ent.setPosition(pivot[0], pivot[1], pivot[2]);
+      app.root.addChild(ent);
+      groups.set(key, g = { ent, pivot: [...pivot] });
+    }
+    return g.ent;
+  }
 
   /** key: the photo; canvas: the cut-out (transparent background); feet [x,y,z]; h, w: size in scene units;
    *  face: [x,y,z] it looks at */
@@ -59,9 +72,9 @@ export function createBillboards({ app }) {
       quad.setLocalPosition(0, h / 2, 0);
       ent.addChild(quad);
     }
+    groupOf(key, feet).addChild(ent);
     ent.setPosition(feet[0], feet[1], feet[2]);
     ent.setEulerAngles(0, Math.atan2(face[0] - feet[0], face[2] - feet[2]) * 180 / Math.PI, 0);
-    app.root.addChild(ent);
     items.push({ key, ent, mats: [mat, back], texs: [tex, backTex], feet });
     app.renderNextFrame = true;
   }
@@ -93,10 +106,11 @@ export function createBillboards({ app }) {
       quad.setLocalPosition(0, 0, -at);
       ent.addChild(quad);
     }
+    const q = new Quat(rot[0], rot[1], rot[2], rot[3]), f = q.transformVector(new Vec3(0, 0, -at), new Vec3());
+    groupOf(key, [eye[0] + f.x, eye[1] + f.y, eye[2] + f.z]).addChild(ent);
     ent.setPosition(eye[0], eye[1], eye[2]);
-    ent.setRotation(new Quat(rot[0], rot[1], rot[2], rot[3]));
+    ent.setRotation(q);
     ent.enabled = false;
-    app.root.addChild(ent);
     panels.set(key, { ent, mats: [front, back], tex });
   }
   function clearPhoto(key) {
@@ -120,8 +134,27 @@ export function createBillboards({ app }) {
       it.ent.destroy(); it.mats.forEach((m) => m.destroy()); it.texs.forEach((t) => t.destroy()); items.splice(i, 1);
     }
     clearPhoto(key);
+    groups.get(key)?.ent.destroy(); groups.delete(key);
     app.renderNextFrame = true;
   }
+  /** a photo moved / turned / sized as one: pos [x,y,z] from where it was placed, rot [x,y,z] degrees, scale */
+  function adjust(key, { pos = [0, 0, 0], rot = [0, 0, 0], scale = 1 } = {}) {
+    const g = groups.get(key);
+    if (!g) return;
+    g.ent.setPosition(g.pivot[0] + pos[0], g.pivot[1] + pos[1], g.pivot[2] + pos[2]);
+    g.ent.setEulerAngles(rot[0], rot[1], rot[2]);
+    g.ent.setLocalScale(scale, scale, scale);
+    app.renderNextFrame = true;
+  }
+  /** what adjust() would be given to put it as it is now (after the arrows moved it) */
+  function adjustOf(key) {
+    const g = groups.get(key);
+    if (!g) return null;
+    const p = g.ent.getPosition(), e = g.ent.getEulerAngles(), r = (x, k) => Math.round(x * k) / k;
+    return { pos: [p.x - g.pivot[0], p.y - g.pivot[1], p.z - g.pivot[2]].map((x) => r(x, 1000)),
+      rot: [e.x, e.y, e.z].map((x) => r(x, 10)), scale: r(g.ent.getLocalScale().x, 1000) };
+  }
+  const handle = (key) => groups.get(key)?.ent || null;
 
-  return { add, setPhoto, show, remove };
+  return { add, setPhoto, show, remove, adjust, adjustOf, handle };
 }
