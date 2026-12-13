@@ -8,7 +8,7 @@ import { Quat, Vec3, Gizmo, TranslateGizmo, RotateGizmo, ScaleGizmo } from 'play
 import { createBillboards } from './billboard.js?v=8';
 import { askName, savePhoto, deletePhoto, photosOf } from './album.js';
 import { cutPeople, feetOf } from './segment.js?v=3';
-import { createIntro } from './intro.js?v=6';
+import { createIntro } from './intro.js?v=7';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
 import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js?v=2';
@@ -37,7 +37,7 @@ function msg(text, ms = 0) {
 let stopIntro = null;
 function showHome() {
   $('home').hidden = false;
-  stopIntro = createIntro($('intro'));
+  stopIntro = createIntro($('intro'), { prev: $('introPrev'), next: $('introNext'), name: $('introName'), dots: $('introDots') });
 }
 $('homePlaces').addEventListener('click', () => go('places'));
 // the place list (the space without a photo) waits behind a toggle: the photo comes first
