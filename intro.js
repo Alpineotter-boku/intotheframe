@@ -1,8 +1,8 @@
 // First screen: a photo in a white print frame, one of the places recorded so far, changing every few seconds (or with
-// the arrows, the dots, ← →). Beyond the frame the place goes on as soft "gaussians": shaped by the wider picture's
-// light and dark, coloured as a spectrum around the frame whose range starts at the photo's own hue (so each photo
-// brings its own colours); dense near the frame, sparse farther. They gather outward from the frame each time and drift a
-// little with the pointer. Nothing says what it does: people find that out with their own photo.
+// the arrows, the dots, ← →). Beyond the frame the place goes on as soft "gaussians" drawn from the wider picture,
+// in grey (its light and dark); under the pointer they gather in and take the picture's own colours, as if the photo
+// went on there. Dense near the frame, sparse farther; they gather outward from the frame each time and drift a little
+// with the pointer. Nothing says what it does: people find that out with their own photo.
 const SLIDES = [                                    // crop: what the frame shows (centre, width as fractions of the image)
   { src: 'assets/places/gwanghwamun.jpg', name: '광화문광장', crop: { cx: 0.4, cy: 0.46, w: 0.4 } },
   { src: 'assets/places/ginkgo.jpg', name: '서울숲 은행나무길', crop: { cx: 0.47, cy: 0.5, w: 0.45 } },
@@ -14,11 +14,7 @@ const SLIDES = [                                    // crop: what the frame show
 ];
 const ASPECT = 4 / 3, BG = '#f5f5f7', COUNT = 7000, BUILD_MS = 2600, FADE_MS = 900, EVERY_MS = 6500;
 
-const hsl = (h, s, l) => {                          // -> [r, g, b] 0..255
-  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
-  return [0, 8, 4].map((n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))));
-};
-/** the photo, small, for its light and dark; and its main hue (saturated pixels weigh more) */
+/** the photo, small, for the colours beyond the frame */
 async function prepare(slide) {
   const img = new Image();
   img.src = slide.src;
@@ -26,15 +22,7 @@ async function prepare(slide) {
   const PW = 480, PH = Math.round(480 * img.naturalHeight / img.naturalWidth);
   const c = new OffscreenCanvas(PW, PH), cg = c.getContext('2d');
   cg.drawImage(img, 0, 0, PW, PH);
-  const px = cg.getImageData(0, 0, PW, PH).data;
-  let hx = 0, hy = 0;
-  for (let i = 0; i < px.length; i += 16) {
-    const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.08) continue;
-    const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    hx += Math.cos(h * Math.PI / 3) * d; hy += Math.sin(h * Math.PI / 3) * d;
-  }
-  return { img, px, PW, PH, hue: (Math.atan2(hy, hx) * 180 / Math.PI + 360) % 360 };
+  return { img, px: cg.getImageData(0, 0, PW, PH).data, PW, PH };
 }
 
 /** ui: { prev, next, dots, name } elements around the frame (placed here, beside / under it) */
@@ -44,7 +32,9 @@ export function createIntro(canvas, ui = {}) {
   const ready = SLIDES.map(() => null);             // promises of prepare()
   const get = (i) => (ready[i] ||= prepare(SLIDES[i]).catch(() => null));
   let W = 0, H = 0, dpr = 1, raf = 0, frame = null, cur = -1, shown = null, old = null, timer = 0, alive = true;
-  let layer = null, blobs = [], drawn = 0, t0 = 0, tFade = 0, px = 0.5, py = 0.5, ox = 0, oy = 0;
+  // two layers of the same gaussians: grey (shown) and in colour (shown only around the pointer)
+  let layer = null, tint = null, blobs = [], drawn = 0, t0 = 0, tFade = 0, px = 0.5, py = 0.5, ox = 0, oy = 0;
+  let mx = -1e4, my = -1e4, hover = 0, hoverTo = 0, R = 150, tmpA = null, tmpB = null;
 
   function place() {                                // frame size and the controls around it
     dpr = Math.min(2, devicePixelRatio || 1);
@@ -75,31 +65,54 @@ export function createIntro(canvas, ui = {}) {
       // past the image's own edge its edge goes on (sky up, ground down)
       const u = Math.min(s.PW - 1, Math.max(0, Math.floor((x - im.x) / im.w * s.PW)));
       const v = Math.min(s.PH - 1, Math.max(0, Math.floor((y - im.y) / im.h * s.PH)));
-      const i = (v * s.PW + u) * 4, lum = (0.3 * s.px[i] + 0.59 * s.px[i + 1] + 0.11 * s.px[i + 2]) / 255;
-      // around the frame: two thirds of the colour wheel, starting at the photo's own hue
-      const turn = (Math.atan2(y - fy - fh / 2, x - fx - fw / 2) / Math.PI + 1) / 2;
-      const [r, gr, b] = hsl((s.hue + 240 * turn + 30 * Math.random()) % 360, 0.85, 0.42 + 0.25 * lum);
+      const i = (v * s.PW + u) * 4, r = s.px[i], gr = s.px[i + 1], b = s.px[i + 2];
+      const grey = Math.round(40 + 150 * (0.3 * r + 0.59 * gr + 0.11 * b) / 255);
       // close to the frame: big, dense, overlapping; farther: small, sparse, faint
-      blobs.push({ x, y, d, c: `${r},${gr},${b}`, a: 0.75 * (1 - d) ** 1.4 + 0.08,
+      blobs.push({ x, y, d, c: `${r},${gr},${b}`, m: `${grey},${grey},${grey}`, a: 0.75 * (1 - d) ** 1.4 + 0.08,
         rx: (2.5 + 12 * (1 - d) ** 2) * (0.6 + Math.random() * 0.8) * fw / 500, k: 0.35 + Math.random() * 0.6, t: Math.random() * Math.PI });
     }
     blobs.sort((p, q) => p.d - q.d);                // they gather from the frame outward
-    layer = new OffscreenCanvas(W * dpr, H * dpr);
+    layer = new OffscreenCanvas(W * dpr, H * dpr); tint = new OffscreenCanvas(W * dpr, H * dpr);
+    R = fw * 0.38;
     drawn = 0; t0 = performance.now();
     if (still) addBlobs(blobs.length);
   }
   function addBlobs(upTo) {
-    const lg = layer.getContext('2d');
-    lg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const lg = layer.getContext('2d'), tg = tint.getContext('2d');
+    lg.setTransform(dpr, 0, 0, dpr, 0, 0); tg.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (; drawn < Math.min(upTo, blobs.length); drawn++) {
       const b = blobs[drawn];
-      lg.save();
-      lg.translate(b.x, b.y); lg.rotate(b.t); lg.scale(1, b.k);
-      const gr = lg.createRadialGradient(0, 0, 0, 0, 0, b.rx);
-      gr.addColorStop(0, `rgba(${b.c},${b.a})`); gr.addColorStop(1, `rgba(${b.c},0)`);
-      lg.fillStyle = gr; lg.beginPath(); lg.arc(0, 0, b.rx, 0, 7); lg.fill();
-      lg.restore();
+      for (const [c, col] of [[lg, b.m], [tg, b.c]]) {
+        c.save();
+        c.translate(b.x, b.y); c.rotate(b.t); c.scale(1, b.k);
+        const gr = c.createRadialGradient(0, 0, 0, 0, 0, b.rx);
+        gr.addColorStop(0, `rgba(${col},${b.a})`); gr.addColorStop(1, `rgba(${col},0)`);
+        c.fillStyle = gr; c.beginPath(); c.arc(0, 0, b.rx, 0, 7); c.fill();
+        c.restore();
+      }
     }
+  }
+  /** around the pointer: the grey thins out and the colour layer shows, drawn a little smaller toward the pointer
+   *  (so the gaussians there seem to gather in) */
+  function lens() {
+    const n = W * dpr, m = H * dpr;
+    if (!tmpA || tmpA.width !== n || tmpA.height !== m) { tmpA = new OffscreenCanvas(n, m); tmpB = new OffscreenCanvas(n, m); }
+    const a = tmpA.getContext('2d'), b = tmpB.getContext('2d');
+    const disc = (c) => {
+      const gr = c.createRadialGradient(mx, my, 0, mx, my, R);
+      gr.addColorStop(0, `rgba(0,0,0,${hover})`); gr.addColorStop(0.55, `rgba(0,0,0,${hover * 0.8})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr; c.fillRect(mx - R, my - R, 2 * R, 2 * R);
+    };
+    a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, n, m); a.setTransform(dpr, 0, 0, dpr, 0, 0);
+    a.drawImage(layer, ox, oy, W, H);
+    a.globalCompositeOperation = 'destination-out'; disc(a); a.globalCompositeOperation = 'source-over';
+    const k = 1 - 0.16 * hover;                     // gather in: the colour layer drawn smaller around the pointer
+    b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, n, m);
+    b.setTransform(dpr * k, 0, 0, dpr * k, dpr * mx * (1 - k), dpr * my * (1 - k));
+    b.drawImage(tint, ox, oy, W, H);
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    b.globalCompositeOperation = 'destination-in'; disc(b); b.globalCompositeOperation = 'source-over';
+    g.drawImage(tmpA, 0, 0, W, H); g.drawImage(tmpB, 0, 0, W, H);
   }
 
   /** go to photo n (the last one fades out while the new one gathers) */
@@ -140,7 +153,8 @@ export function createIntro(canvas, ui = {}) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = BG; g.fillRect(0, 0, W, H);
     if (old?.layer) { g.globalAlpha = 1 - fade; g.drawImage(old.layer, ox, oy, W, H); g.globalAlpha = 1; }
-    if (layer) g.drawImage(layer, ox, oy, W, H);
+    hover += (hoverTo - hover) * 0.08;
+    if (layer) { if (hover > 0.01 && !still) lens(); else g.drawImage(layer, ox, oy, W, H); }
     if (frame) {
       const f = frame, m = Math.max(6, f.w * 0.028);  // the print's white border
       g.save();
@@ -166,16 +180,18 @@ export function createIntro(canvas, ui = {}) {
     if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea')) return;
     if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
   };
-  const move = (e) => { px = e.clientX / W; py = e.clientY / H; };
+  const move = (e) => { px = e.clientX / W; py = e.clientY / H; mx = e.clientX; my = e.clientY; hoverTo = 1; };
+  const leave = (e) => { if (!e.relatedTarget) hoverTo = 0; };   // the pointer left the window
   const resize = () => { place(); if (shown) build(shown.s, shown.crop); old = null; if (still) draw(performance.now()); };
   place();
   addEventListener('resize', resize);
   addEventListener('pointermove', move);
+  document.addEventListener('pointerout', leave);
   addEventListener('keydown', key);
   show(0); restartTimer();
   if (!still) raf = requestAnimationFrame(draw);
   return () => {
     alive = false; cancelAnimationFrame(raf); clearInterval(timer);
-    removeEventListener('resize', resize); removeEventListener('pointermove', move); removeEventListener('keydown', key);
+    removeEventListener('resize', resize); removeEventListener('pointermove', move); document.removeEventListener('pointerout', leave); removeEventListener('keydown', key);
   };
 }
