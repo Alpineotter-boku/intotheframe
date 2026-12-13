@@ -20,7 +20,7 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
 | billboard.js | cut-out cards in PlayCanvas (from Previz people3d.js): alpha test, writes depth, turns to the camera about the vertical |
 | segment.js | people segmentation in the browser: MediaPipe tasks-vision 0.10.14 selfie_multiclass_256x256 (CDN, CPU) |
 | scenes/index.json | the places: id, name, place, file (lod-meta.json), thumb, view {eye, target}, ground (y of the floor plane), level (Previz ground.level or null) |
-| scenes/<id>/ | converted SuperSplat LOD scene (from Previz's converter). **gitignored** (Gangnam is 195 MB) |
+| scenes/<id>/ | local copy of a converted scene, **gitignored**. The site reads scenes from R2 (below) |
 | vendor/pc | PlayCanvas + supersplat-viewer, copied from Previz vendor/pc (rebuild there with tools/build.mjs) |
 
 ## How alignment works
@@ -32,21 +32,30 @@ out and stood in the scene where they were. Talk to the owner in Korean; keep UI
   below the eye, ray onto the plane y = scene.ground. Height = box height / photo height · 2 · depth · tan(photo vfov/2).
 - All people in a photo become one card (one bounding box).
 
+## Scene files: Cloudflare R2 (separate from Previz)
+
+- Bucket `intotheframe-scenes`, public dev URL https://pub-86752644e08c4be5b4d86ca6102dd995.r2.dev (no Worker).
+  Keys: `<scene id>/lod-meta.json`, `<scene id>/<level>_<n>/…`, `<scene id>/thumb.jpg`.
+- CORS: GET/HEAD from https://alpineotter-boku.github.io and http://localhost:8096 (local test port). Another local port
+  needs a CORS change: `npx wrangler r2 bucket cors set intotheframe-scenes --file cors.json`.
+- r2.dev is rate-limited ("for development"); attach a custom domain to the bucket if the demo needs more.
+- Upload with wrangler (`npx wrangler login` once per computer), one `r2 object put <bucket>/<key> --file … --remote` per file.
+
 ## Adding a place
 
 1. Convert the PLY with Previz (local `python server.py` → upload; the browser converter writes `library/<id>/scene/`).
 2. Copy `library/<id>/scene/*` to `scenes/<name>/` and `thumb.jpg` next to it; take `view` and `view.ground` from its meta.json,
    `ground.level` if set.
-3. Add an entry to `scenes/index.json`.
+3. Upload `scenes/<name>/` to R2 under `<name>/`.
+4. Add an entry to `scenes/index.json` with the R2 URLs.
 
 ## Where things stand (2026-12-10)
 
-Done (local only, checked in the browser with a test photo made from the scene + a sample person): place list (1 scene:
+Done (checked in the browser with a test photo made from the scene + a sample person): place list (1 scene:
 Gangnam), upload, overlay with opacity + focal sliders, confirm, cut-out, billboard on the floor, back to the photo view.
 
 Open:
 - Landmark scenes (광화문 Gate.ply / Square PLY exist, 2.4 GB each) not converted yet; Gangnam is the placeholder.
-- Where scene files live for Pages (commit to repo vs. R2 / other host) — owner decides.
 - Segmentation is a selfie model at 256×256: small full-body people may get rough edges; consider a bigger model.
 - Ideas: read EXIF FocalLengthIn35mmFilm for the default 화각; per-person selection; fixed (non-turning) card option;
   automatic alignment (feature matching) as a later experiment; sharing a memory (needs a backend).

@@ -12,7 +12,7 @@ Previz의 인물 배치 기능에서 출발했습니다.
 ```
 python -m http.server 8096
 ```
-http://localhost:8096 — 빌드 과정 없음. 장면 파일(`scenes/<id>/`)은 용량 때문에 git에 넣지 않았습니다 (`CLAUDE.md` 참고).
+http://localhost:8096 — 빌드 과정 없음. 변환된 장면 파일은 용량 때문에 git이 아니라 Cloudflare R2에 둡니다 (`CLAUDE.md` 참고).
 
 ## 사용한 것
 
