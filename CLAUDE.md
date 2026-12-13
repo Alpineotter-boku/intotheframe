@@ -46,7 +46,7 @@ Chrome (message asks for JPEG).
 | autoalign.js | 자동 위치 정합 (browser side): reference views, locate (see below) |
 | locator/server.py | 자동 위치 정합 server, runs on the demo laptop's GPU (see below); data in locator/data/, **gitignored** |
 | gps.js | readGps / parseLatLon, copied from Previz geo.js (Insta360, phone video, EXIF) |
-| billboard.js | cut-out cards in PlayCanvas (from Previz people3d.js): alpha test, writes depth, stays turned toward where the photo was taken |
+| billboard.js | cut-out cards in PlayCanvas (from Previz people3d.js): alpha test, writes depth, stays turned toward where the photo was taken, grey silhouette on the back |
 | segment.js | people segmentation in the browser: MediaPipe tasks-vision 0.10.14 selfie_multiclass_256x256 (CDN, CPU) |
 | worker/ | Cloudflare Worker `intotheframe-api` (see below) |
 | vendor/pc, vendor/st | PlayCanvas + supersplat-viewer, and the PLY converter, copied from Previz vendor/ (rebuild there with tools/build.mjs) |
