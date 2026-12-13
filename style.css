@@ -59,8 +59,12 @@ em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 40
 /* 3. scene: the photo over the view (clicks go through to the viewer) */
 /* the photo comes first: the view stays covered while the place is found, the photo glows with a scan line */
 .cover, .scan { display: none; }
-body.forming .cover { display: block; position: fixed; inset: 0; z-index: 4; background: #0d0f12; }
-body.forming .scan { display: block; position: fixed; z-index: 6; pointer-events: none; overflow: hidden; }
+/* above everything of the scene (bar, facts, the viewer's own controls), below the photo, scan and messages */
+body.forming .cover { display: block; position: fixed; inset: 0; z-index: 12; background: #0d0f12; }
+body.forming .photo { z-index: 13; }
+/* while the place forms out of the photo: only the picture, none of the viewer's controls */
+body.revealing .sse-ui { visibility: hidden; }
+body.forming .scan { display: block; position: fixed; z-index: 14; pointer-events: none; overflow: hidden; }
 body.forming .scan::after { content: ""; position: absolute; left: 0; right: 0; height: 18%; top: -18%;
   background: linear-gradient(to bottom, transparent, rgba(255,255,255,.22), transparent); animation: scan 2.2s ease-in-out infinite; }
 @keyframes scan { to { top: 100%; } }

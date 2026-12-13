@@ -60,9 +60,9 @@ export function createReveal(viewer) {
     /** cosFrame: cos of the photo's half diagonal; fadePhoto(k) 1 -> 0 hides the photo meanwhile; spread(t) 0 -> 1
      *  runs while the rest forms (the page steps back and widens the view there) */
     async play(cosFrame, fadePhoto, spread = () => {}) {
-      await tween(900, (t) => set(1 - (1 - cosFrame) * t, 0.04));                       // the photo's frame fills in
-      await tween(1200, (t) => { fadePhoto(1 - t); set(cosFrame - 0.08 * t, 0.04 + 0.06 * t); });   // the photo gives way
-      await tween(3200, (t) => { spread(t); set(cosFrame - 0.08 - (2.4 + cosFrame) * t, 0.1 + 0.3 * t); }); // the rest of the place forms around
+      await tween(1800, (t) => set(1 - (1 - cosFrame) * t, 0.04));                       // the photo's frame fills in
+      await tween(2400, (t) => { fadePhoto(1 - t); set(cosFrame - 0.08 * t, 0.04 + 0.06 * t); });   // the photo gives way
+      await tween(5500, (t) => { spread(t); set(cosFrame - 0.08 - (2.4 + cosFrame) * t, 0.1 + 0.3 * t); }); // the rest of the place forms around
       this.off();
     },
     /** back to normal drawing (and its cost) */

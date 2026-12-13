@@ -11,7 +11,7 @@ import { createIntro } from './intro.js';
 import { pickPhoto } from './photoin.js';
 import { createPlaces, loadPlaces, distKm } from './places.js';
 import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js';
-import { createReveal } from './reveal.js?v=2';
+import { createReveal } from './reveal.js?v=3';
 import { photoPose } from './geoalign.js';
 import { createGpsFit } from './gpsfit.js';
 import { serverInfo, buildViews, locate } from './autoalign.js?v=11';
@@ -344,12 +344,12 @@ async function formFromPhoto(got) {
   // cos of the photo's half diagonal, from the lens the view now has
   const r = photoRect(), tv = tanHalfV() * (r.h / r.ch), a = r.w / r.h;
   const cosFrame = 1 / Math.sqrt(1 + tv * tv * (1 + a * a));
-  forming(false); $('bar').hidden = true;
+  forming(false); $('bar').hidden = true; document.body.classList.add('revealing');
   // while the rest forms: a step back and a wider lens, so the photo opens into the space around it
   const f0 = photo.focal, back = 0.9;
   let stepped = false;
   await reveal.play(cosFrame, (k) => { photo.img.style.opacity = k; }, (t) => {
-    if (!stepped) {
+    if (!stepped && t > 0.3) {               // the viewer's flight takes 1.2–2.4 s: it lands while the rest still forms
       stepped = true;
       const e = [eye.x - fwd.x * back, eye.y - fwd.y * back + 0.1, eye.z - fwd.z * back];
       flyTo({ eye: e, target: photo.pose.target });
@@ -357,7 +357,7 @@ async function formFromPhoto(got) {
     setFocal(f0 + (Math.max(14, f0 * 0.65) - f0) * t);
   });
   photo.img.hidden = true; photo.img.style.opacity = $('opacity').value / 100;
-  $('bar').hidden = false; $('goPhoto').hidden = false; $('facts').hidden = false;
+  document.body.classList.remove('revealing'); $('bar').hidden = false; $('goPhoto').hidden = false; $('facts').hidden = false;
   msg('사진 속 장소가 3D 공간으로 펼쳐졌습니다. 둘러보다가 "사진 시점으로"를 누르면 사진의 자리로 돌아옵니다', 5000);
   return true;
 }
