@@ -3,8 +3,10 @@
 // 2) locate (each photo): the server matches the photo to the closest views; this page looks up the matched points'
 //    3D positions with the viewer's picker (from each view's own pose) and the server solves the photo's camera (PnP).
 import { Vec3, ASPECT_MANUAL } from 'playcanvas';
+import { FILES } from './config.js?v=2';
 
-export const SERVER = 'http://localhost:8765';
+// this laptop's own server first; on other computers the tunnel address the laptop publishes (locator/tunnel.py)
+export let SERVER = 'http://localhost:8765';
 const VIEW_W = 640, VIEW_H = 480, VIEW_HFOV = 70, PITCH = -8;   // reference views: 4:3, slightly down like a hand-held photo
 const MAX_PICKS = 300;                                            // per view (a pick is ~4 ms)
 
@@ -12,8 +14,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** the server's /health, or null when it is not running */
 export async function serverInfo() {
-  try { const r = await fetch(`${SERVER}/health`, { signal: AbortSignal.timeout(1500) }); return r.ok ? await r.json() : null; }
-  catch (e) { return null; }
+  const ask = async (url, ms) => { const r = await fetch(`${url}/health`, { signal: AbortSignal.timeout(ms) }); return r.ok ? await r.json() : null; };
+  try { const h = await ask('http://localhost:8765', 1500); if (h) { SERVER = 'http://localhost:8765'; return h; } } catch (e) {}
+  try {
+    const { url } = await (await fetch(`${FILES}/server.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(3000) })).json();
+    const h = url && await ask(url, 5000);
+    if (h) { SERVER = url; return h; }
+  } catch (e) {}
+  return null;
 }
 
 /** puts the camera at a given pose for as long as needed. Set in 'update' too (after the viewer's camera and the photo's

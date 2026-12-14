@@ -23,6 +23,8 @@ if not errorlevel 1 (
 echo 정합 서버를 켜는 중입니다... ^(처음 몇 초는 모델을 불러옵니다^)
 echo 이 창을 닫으면 서버가 꺼집니다. 체험하는 동안 열어 두세요.
 echo.
+rem other computers reach this server through a tunnel (its own minimized window; skipped without cloudflared)
+if exist "locator\bin\cloudflared.exe" start "Into the Frame - 정합 터널" /min "%PY%" -u locator\tunnel.py
 "%PY%" -u locator\server.py
 echo.
 echo 정합 서버가 멈췄습니다. 위의 메시지를 확인해 주세요.

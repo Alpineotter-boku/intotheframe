@@ -35,6 +35,10 @@ app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_methods=['*'], all
 
 @app.middleware('http')
 async def private_network(request: Request, call_next):
+    # through the tunnel (others' computers) only reading and locating; building or deleting an index stays on this laptop
+    if 'cf-connecting-ip' in request.headers and request.method not in ('GET', 'OPTIONS') \
+            and not (request.url.path.endswith('/locate') or request.url.path == '/pnp'):
+        return JSONResponse({'detail': 'only on the demo laptop'}, status_code=403)
     # Chrome asks before a public https page (GitHub Pages) may call localhost
     resp = await call_next(request)
     resp.headers['Access-Control-Allow-Private-Network'] = 'true'

@@ -6,3 +6,4 @@ _test/
 .wrangler/
 locator/data/
 scenes/places.json
+locator/bin/

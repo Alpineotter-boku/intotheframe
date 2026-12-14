@@ -15,7 +15,7 @@ import { API, call, sceneUrl, thumbUrl, adminKey } from './config.js?v=2';
 import { createReveal } from './reveal.js?v=3';
 import { photoPose } from './geoalign.js';
 import { createGpsFit } from './gpsfit.js';
-import { serverInfo, buildViews, locate } from './autoalign.js?v=11';
+import { serverInfo, buildViews, locate } from './autoalign.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const NEAR_KM = 3;                                 // a photo this close to a place's GPS opens it directly
