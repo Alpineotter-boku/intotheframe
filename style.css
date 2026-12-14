@@ -77,6 +77,15 @@ body.forming .scan::after { content: ""; position: absolute; left: 0; right: 0; 
 body.halted .scan, body.halted .photo { display: none; }
 @media (prefers-reduced-motion: reduce) { body.forming .scan::after { animation: none; top: 0; height: 100%; background: rgba(255,255,255,.06); } }
 .home-actions .more { min-width: 0; padding-left: 18px; padding-right: 18px; }
+/* 사진 올리기 sits in the exact centre; ⋯ (and 장소 고르기) hang off its right */
+.home-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.home-actions > #homePhoto { grid-column: 2; }
+.home-side { grid-column: 3; display: flex; gap: 16px; align-items: center; }
+@media (max-width: 640px) {   /* no room beside it: 장소 고르기 drops to its own centred row */
+  .home-side { display: contents; }
+  #homeMore { grid-column: 3; justify-self: start; }
+  #homePlaces { grid-column: 1 / -1; justify-self: center; }
+}
 .photo { position: fixed; z-index: 5; pointer-events: none; outline: 1px solid rgba(255,255,255,.6); }
 .btn.toggle[aria-pressed="true"] { background: #fff; color: #111; }
 .bar { position: fixed; z-index: 10; top: 12px; left: 12px; display: flex; align-items: center; gap: 10px;
