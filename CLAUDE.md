@@ -94,6 +94,10 @@ port 8765 is already taken by a running one).
 Runs only where the local server is running (the demo laptop, RTX 5080): conda env `itf` (Python 3.11, torch cu128,
 LightGlue, OpenCV, FastAPI). Start: `C:\Users\iwant\anaconda3\envs\itf\python.exe locator/server.py` -> http://localhost:8765.
 The page asks /health; without it everything falls back to GPS / by hand.
+Other computers: the bat also starts locator/tunnel.py (minimized window): a Cloudflare quick tunnel
+(locator/bin/cloudflared.exe, gitignored) whose address changes each start and is written to R2 server.json
+({url}, via npx wrangler r2 object put). serverInfo tries localhost, then that address. Through the tunnel (header
+cf-connecting-ip) the server takes only GET, /locate and /pnp; building or deleting an index is laptop-only (403).
 
 1. 자동 정합 준비 (admin button in the scene, once per place, ~3 min, keep the window in view): autoalign.js buildViews puts
    the camera on a grid over the splat box at standing height, 8 directions, 70° hfov, 640x480; skips views into walls /
