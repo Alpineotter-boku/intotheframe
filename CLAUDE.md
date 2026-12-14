@@ -126,7 +126,8 @@ work-buffer modifier (GSplatComponent#setWorkBufferModifier, WORKBUFFER_UPDATE_A
 each splat by the angle from the photo's eye/direction: the cone opens to the photo's frame under the photo (1.8 s),
 the photo fades (2.4 s), then everything around forms while the camera steps back 0.9 and the lens widens to 0.65×
 (5.5 s); then the modifier is removed. #cover sits above the whole scene UI (z 12), so nothing of the viewer flashes;
-during the reveal body.revealing hides the viewer's controls (.sse-ui) and the bar. GPS / no server / failure: the old way (half-clear photo + align panel).
+during the reveal body.revealing hides the viewer's controls (.sse-ui) and the bar. No server / place without reference views / no match: visitors get #halt on the cover (a note to ask the staff + 처음으로),
+never the by-hand screen; only the admin (adminKey) falls back to the old way (GPS, half-clear photo + align panel).
 Not this: the viewer's own stochastic projector (vendor/pc/viewer.js projectorWGSL) only draws in performance mode,
 and engine material chunks (scene.gsplat.material gsplatModifyVS) don't reach the work buffer.
 

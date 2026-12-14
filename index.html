@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap">
 <link rel="stylesheet" href="vendor/pc/viewer.css">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 <script type="importmap">
 { "imports": { "playcanvas": "./vendor/pc/playcanvas.min.mjs", "playcanvas/": "./vendor/pc/playcanvas/" } }
 </script>
@@ -51,6 +51,7 @@
 <div id="cover" class="cover" aria-hidden="true"></div>
 <img id="photo" class="photo" alt="" hidden>
 <div id="scan" class="scan" aria-hidden="true"></div>
+<div id="halt" class="halt" role="alert" hidden><p id="haltText"></p><a class="btn primary" href="./">처음으로</a></div>
 <header id="bar" class="bar" hidden>
   <a class="back" href="?view=places" title="장소 고르기">←</a>
   <b id="name"></b>
@@ -177,6 +178,6 @@
 
 <div id="msg" class="msg" hidden></div>
 
-<script type="module" src="app.js?v=47"></script>
+<script type="module" src="app.js?v=48"></script>
 </body>
 </html>

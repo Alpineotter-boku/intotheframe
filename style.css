@@ -68,6 +68,13 @@ body.forming .scan { display: block; position: fixed; z-index: 14; pointer-event
 body.forming .scan::after { content: ""; position: absolute; left: 0; right: 0; height: 18%; top: -18%;
   background: linear-gradient(to bottom, transparent, rgba(255,255,255,.22), transparent); animation: scan 2.2s ease-in-out infinite; }
 @keyframes scan { to { top: 100%; } }
+/* no proper fit (server off, place not ready, no match): visitors get this on the cover, never the by-hand screen */
+.halt { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 28px; padding: 24px; text-align: center; color: #f5f5f7; }
+.halt[hidden] { display: none; }
+.halt p { margin: 0; max-width: 34em; font-size: clamp(20px, 2.4vw, 26px); line-height: 1.6; white-space: pre-line; }
+.halt .btn { font-size: 18px; padding: 12px 28px; }
+body.halted .scan, body.halted .photo { display: none; }
 @media (prefers-reduced-motion: reduce) { body.forming .scan::after { animation: none; top: 0; height: 100%; background: rgba(255,255,255,.06); } }
 .home-actions .more { min-width: 0; padding-left: 18px; padding-right: 18px; }
 .photo { position: fixed; z-index: 5; pointer-events: none; outline: 1px solid rgba(255,255,255,.6); }

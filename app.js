@@ -226,13 +226,19 @@ async function startAlign(got) {
   $('align').hidden = true; refresh(); renderAlbum();
   if (got.focal35 > 0) setFocal(Math.round(got.focal35));
   viewer.app.renderNextFrame = true;
-  // the local GPU server first: the place forms from the photo with no hand work
+  // the GPU server (this laptop, or its tunnel): the place forms from the photo with no hand work; covered meanwhile
+  forming(true);
   const server = await serverInfo();
-  if (server?.places.includes(scene.id)) {
-    forming(true);
-    if (await formFromPhoto(got)) return;
+  const ready = server?.places.includes(scene.id);
+  if (ready && await formFromPhoto(got)) return;
+  // visitors never see a half-made fit: only the admin falls back to GPS / by hand
+  if (!adminKey()) {
+    halt(!server ? '지금은 사진 속 자리를 찾아 주는 정합 서버가 꺼져 있습니다.\n현장 관리자에게 서버를 켜 달라고 요청해 주세요.'
+      : !ready ? '이 장소는 아직 사진 속 자리 찾기 준비가 되지 않았습니다.\n현장 관리자에게 문의해 주세요.'
+      : '이 사진에서 그 자리를 찾지 못했습니다.\n이 장소에서 찍은 다른 사진으로 다시 해 주세요.');
+    return;
   }
-  // GPS / by hand: the place shows under the half-clear photo
+  // admin: GPS / by hand, the place shows under the half-clear photo
   forming(false);
   photo.img.style.opacity = $('opacity').value / 100; $('align').hidden = false;
   // GPS first: a place fitted to GPS puts the camera where the photo was taken; then it is fine-tuned by hand
@@ -261,7 +267,7 @@ async function autoLocate(got) {
     return pose;
   } catch (err) {
     console.error(err);
-    msg(`자동 정합을 하지 못했습니다: ${err.message}. 손으로 맞춰 주세요`, 6000);
+    if (adminKey()) msg(`자동 정합을 하지 못했습니다: ${err.message}. 손으로 맞춰 주세요`, 6000);
     return false;
   } finally { photo.on = true; photo.img.hidden = false; $('confirm').disabled = false; layoutPhoto(); }
 }
@@ -445,6 +451,11 @@ async function placePhoto(base) {
 // While the photo is matched and the person stood up, the view stays covered (the photo on black, a scan line);
 // then the splats appear from the photo outward (reveal.js) and the photo gives way to the place.
 const isForming = () => document.body.classList.contains('forming');
+/** stop on the cover with a note and a way home (a fresh page, so nothing of this photo stays) */
+function halt(text) {
+  msg(''); document.body.classList.add('halted');
+  $('haltText').textContent = text; $('halt').hidden = false;
+}
 function forming(on) {
   document.body.classList.toggle('forming', on);
   $('bar').hidden = on; if (on) $('facts').hidden = true;
